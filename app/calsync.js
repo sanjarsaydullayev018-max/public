@@ -42,15 +42,30 @@
     }
     return body;
   }
-  /* date, time, end and length of a Google event, in this device's time zone */
-  function eventParts(ev) {
+  /* day and clock time of a moment, in a given time zone (or this device's) */
+  function wall(d, zone) {
+    if (zone) {
+      try {
+        const f = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+        const p = {}; f.formatToParts(d).forEach(x => { p[x.type] = x.value; });
+        return { date: p.year + '-' + p.month + '-' + p.day, time: (p.hour === '24' ? '00' : p.hour) + ':' + p.minute };
+      } catch (e) { /* unknown zone: fall through */ }
+    }
+    return { date: isoDay(d), time: hhmm(d) };
+  }
+  /* date, time, end and length of a Google event.
+   * own = true: in the event's own time zone. Planner events are compared this way, so travelling
+   * (your phone switching time zone) never looks like "every event was moved in Google". */
+  function eventParts(ev, own) {
     const s = ev.start || {}, e = ev.end || {};
     if (s.date) return { date: s.date, time: '', end: '', dur: 0, allDay: true };
-    const a = new Date(s.dateTime), b = new Date(e.dateTime || s.dateTime);
-    return { date: isoDay(a), time: hhmm(a), end: hhmm(b), dur: Math.max(0, Math.round((b - a) / 60000)), allDay: false };
+    const a = new Date(s.dateTime), b = new Date(e.dateTime || s.dateTime), zone = own ? s.timeZone : null;
+    const x = wall(a, zone), y = wall(b, zone);
+    return { date: x.date, time: x.time, end: y.time, dur: Math.max(0, Math.round((b - a) / 60000)), allDay: false };
   }
-  function eventSig(ev) {
-    const x = eventParts(ev);
+  const tagOf = ev => { const m = /^From Planner · id (\S+)/.exec((ev && ev.description) || ''); return m ? m[1] : null; };
+  function eventSig(ev, own) {
+    const x = eventParts(ev, own);
     let s = x.date + '|' + x.time;
     if (!x.allDay && x.dur && x.dur !== 30) s += '|' + x.dur;
     return s;
@@ -69,10 +84,29 @@
     const now = opts.now || new Date(), tz = opts.tz || 'UTC';
     const W = windowFor(now);
     const todos = new Map((doc.todos || []).map(t => [t.id, t]));
-    const out = { created: [], updated: [], deleted: [], fromGoogle: [], goneInGoogle: [], docChanged: false, events: [] };
+    const out = { created: [], updated: [], deleted: [], fromGoogle: [], goneInGoogle: [], duplicatesRemoved: 0, relinked: 0, docChanged: false, events: [] };
 
-    const listed = await api.list(W.timeMin, W.timeMax);
+    let listed = await api.list(W.timeMin, W.timeMax);
     const byId = new Map(listed.map(e => [e.id, e]));
+    const remove = async id => { try { await api.remove(id); } catch (e) { if (!(e && (e.status === 404 || e.status === 410))) throw e; } };
+
+    // 0. repair: every planner event carries its to-do's id in its description ("From Planner · id …").
+    //    - an event for a to-do the map does not know (map lost, or another device made it) is linked, not made again
+    //    - two events for the same to-do (two devices synced at the same moment) become one
+    const tagged = new Map();
+    listed.forEach(e => { const id = tagOf(e); if (id && todos.has(id)) { if (!tagged.has(id)) tagged.set(id, []); tagged.get(id).push(e); } });
+    for (const [tid, evs] of tagged) {
+      let p = pushed[tid];
+      if (p && p.gone) continue;
+      let keep = p && p.eventId && byId.get(p.eventId);
+      if (!keep) {
+        keep = evs.slice().sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))[0];
+        pushed[tid] = p = { eventId: keep.id, sig: eventSig(keep, true), text: norm(keep.summary) };
+        out.relinked++;
+      }
+      for (const e of evs) if (e.id !== keep.id) { await remove(e.id); byId.delete(e.id); out.duplicatesRemoved++; }
+    }
+    if (out.duplicatesRemoved) listed = listed.filter(e => byId.has(e.id));
 
     // 1. Google -> planner: edits and deletions made in Google
     for (const [tid, p] of Object.entries(pushed)) {
@@ -85,9 +119,9 @@
         if (day >= W.minDay && day < W.maxDay) { p.gone = true; p.eventId = null; out.goneInGoogle.push(t.text); }
         continue;
       }
-      const gs = eventSig(ev);
+      const gs = eventSig(ev, true);
       if (gs !== p.sig && sig(t) === p.sig) {
-        const x = eventParts(ev);
+        const x = eventParts(ev, true);
         t.date = x.date; t.time = x.time;
         if (x.allDay || x.dur === 30) delete t.dur; else t.dur = x.dur;
         if (t.scope === 'day' || !t.scope) t.key = x.date;
@@ -131,7 +165,7 @@
       const t = todos.get(tid);
       if (t && okDate(t.date)) continue;
       if (p && !p.gone && p.eventId) {
-        try { await api.remove(p.eventId); } catch (e) { if (!(e && (e.status === 404 || e.status === 410))) throw e; }
+        await remove(p.eventId);
         out.deleted.push(t ? t.text : tid);
       }
       delete pushed[tid];
@@ -139,14 +173,14 @@
 
     // 3. events that did not come from the planner, for display
     const mine = new Set(Object.values(pushed).map(p => p && p.eventId).filter(Boolean));
-    out.events = listed.filter(e => e.status !== 'cancelled' && !mine.has(e.id) && !/^From Planner · id /.test(e.description || '')).map(e => {
+    out.events = listed.filter(e => e.status !== 'cancelled' && !mine.has(e.id) && !tagOf(e)).map(e => {
       const x = eventParts(e), text = norm(e.summary) || '(no title)';
       return { id: e.id, date: x.date, time: x.time, end: x.end, text, title: x.time ? text + ' · ' + x.time + '–' + x.end : text + ' · all day', link: e.htmlLink || '' };
     }).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
     return out;
   }
 
-  const api = { run, sig, eventBody, eventParts, eventSig, windowFor };
+  const api = { run, sig, eventBody, eventParts, eventSig, windowFor, tagOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.calSync = api;
 })(typeof window !== 'undefined' ? window : globalThis);

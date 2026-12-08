@@ -7,6 +7,8 @@
   const err = G.takeAuthError();
   if (err) setTimeout(() => App.toast(err), 600);
   G.preload();
+  // ask the browser to keep this app's storage even when the phone is low on space
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || local)) {

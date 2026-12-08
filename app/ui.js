@@ -95,7 +95,7 @@
           $('section', { class: 'pa-sec' }, [
             $('h3', { class: 'pa-h', text: 'Google Calendar and Drive' }),
             $('p', { class: 'pa-p', text: st }),
-            ls ? $('p', { class: 'pa-p pa-muted', text: 'Last sync ' + hm(ls.at) + ': ' + ls.created + ' sent, ' + ls.updated + ' updated, ' + ls.deleted + ' removed, ' + ls.fromGoogle + ' changed in Google.' }) : null,
+            ls ? $('p', { class: 'pa-p pa-muted', text: 'Last sync ' + hm(ls.at) + ': ' + ls.created + ' sent, ' + ls.updated + ' updated, ' + ls.deleted + ' removed, ' + ls.fromGoogle + ' changed in Google' + (ls.dup ? ', ' + ls.dup + ' duplicate' + (ls.dup === 1 ? '' : 's') + ' removed' : '') + '.' }) : null,
             B.status.lastError ? $('p', { class: 'pa-p pa-err', text: B.status.lastError }) : null,
             $('div', { class: 'field' }, [$('label', { for: 'pa-cid', text: 'OAuth client ID' }), idIn]),
             $('p', { class: 'pa-p pa-muted', text: 'From Google Cloud › APIs & Services › Credentials. The setup guide shows where. It is not a secret.' }),

@@ -57,12 +57,18 @@ const D = todos => ({ schema: 2, todos, journal: {}, mood: {}, goals: [], milest
 }
 
 // calsync against an in-memory calendar
+/* like Google: times come back with their UTC offset (Luxembourg is +01:00 in December) */
+function fix(b) {
+  const o = JSON.parse(JSON.stringify(b));
+  ['start', 'end'].forEach(k => { if (o[k] && o[k].dateTime && !/[+-]\d\d:\d\d$|Z$/.test(o[k].dateTime)) o[k].dateTime += o[k].timeZone === 'Europe/Luxembourg' ? '+01:00' : 'Z'; });
+  return o;
+}
 function fakeCal(events) {
   let n = 0; const ev = new Map(events.map(e => [e.id, e])), log = [];
   return { ev, log,
     async list() { return [...ev.values()]; },
-    async create(b) { const e = Object.assign({ id: 'g' + (++n), htmlLink: 'L' }, JSON.parse(JSON.stringify(b))); ev.set(e.id, e); log.push(['create', e.id]); return e; },
-    async patch(id, b) { if (!ev.has(id)) { const x = new Error('nf'); x.status = 404; throw x; } Object.assign(ev.get(id), JSON.parse(JSON.stringify(b))); log.push(['patch', id]); return ev.get(id); },
+    async create(b) { const e = Object.assign({ id: 'g' + (++n), htmlLink: 'L', created: new Date(Date.UTC(2026, 11, 1, 0, n)).toISOString() }, fix(b)); ev.set(e.id, e); log.push(['create', e.id]); return e; },
+    async patch(id, b) { if (!ev.has(id)) { const x = new Error('nf'); x.status = 404; throw x; } Object.assign(ev.get(id), fix(b)); log.push(['patch', id]); return ev.get(id); },
     async remove(id) { if (!ev.delete(id)) { const x = new Error('nf'); x.status = 410; throw x; } log.push(['remove', id]); } };
 }
 (async () => {
@@ -74,7 +80,7 @@ function fakeCal(events) {
   let r = await CS.run(doc, pushed, cal, { now, tz: 'Europe/Luxembourg' });
   assert.strictEqual(r.created.length, 2); assert.strictEqual(r.events.length, 1); assert.strictEqual(r.events[0].title, 'Dentist · 10:00–11:00');
   const ea = cal.ev.get(pushed.a.eventId);
-  assert.strictEqual(ea.start.dateTime, '2026-12-10T09:00:00'); assert.strictEqual(ea.end.dateTime, '2026-12-10T10:00:00');
+  assert.strictEqual(ea.start.dateTime, '2026-12-10T09:00:00+01:00'); assert.strictEqual(ea.end.dateTime, '2026-12-10T10:00:00+01:00');
   assert.deepStrictEqual(cal.ev.get(pushed.b.eventId).end, { date: '2026-12-12' });
   // nothing changed -> no calls
   cal.log.length = 0; r = await CS.run(doc, pushed, cal, { now, tz: 'Europe/Luxembourg' });
@@ -87,7 +93,7 @@ function fakeCal(events) {
   assert.ok(r.docChanged); assert.strictEqual(cal.log.length, 0);
   // planner edit -> patch
   a.time = '16:00'; r = await CS.run(doc, pushed, cal, { now, tz: 'Europe/Luxembourg' });
-  assert.deepStrictEqual(cal.log, [['patch', pushed.a.eventId]]); assert.strictEqual(cal.ev.get(pushed.a.eventId).start.dateTime, '2026-12-12T16:00:00');
+  assert.deepStrictEqual(cal.log, [['patch', pushed.a.eventId]]); assert.strictEqual(cal.ev.get(pushed.a.eventId).start.dateTime, '2026-12-12T16:00:00+01:00');
   // done + carried over -> event stays
   const b = doc.todos.find(x => x.id === 'b'); b.from = '2026-12-11'; b.date = '2026-12-13'; b.done = true; cal.log.length = 0;
   await CS.run(doc, pushed, cal, { now, tz: 'Europe/Luxembourg' });
@@ -101,5 +107,34 @@ function fakeCal(events) {
   doc.todos = doc.todos.filter(x => x.id !== 'b'); const bid = pushed.b.eventId;
   await CS.run(doc, pushed, cal, { now, tz: 'Europe/Luxembourg' });
   assert.ok(!cal.ev.has(bid)); assert.ok(!pushed.b);
+  // travelling: the device switches to Tashkent time; nothing may look "moved in Google"
+  {
+    process.env.TZ = 'Europe/Luxembourg';
+    const d2 = D([T('x', { time: '09:00', dur: 90 }), T('y', { date: '2026-12-15', key: '2026-12-15', time: '23:30' })]), c2 = fakeCal([]), m2 = {};
+    await CS.run(d2, m2, c2, { now, tz: 'Europe/Luxembourg' });
+    process.env.TZ = 'Asia/Tashkent'; c2.log.length = 0;
+    const r2 = await CS.run(d2, m2, c2, { now, tz: 'Asia/Tashkent' });
+    assert.strictEqual(r2.docChanged, false); assert.strictEqual(c2.log.length, 0);
+    assert.strictEqual(d2.todos[0].time, '09:00'); assert.strictEqual(d2.todos[1].date, '2026-12-15');
+    process.env.TZ = 'Europe/Luxembourg';
+  }
+  // the event map was lost (or another device made the event): link it, never make a second one
+  {
+    const d3 = D([T('k', { time: '10:00' })]), c3 = fakeCal([]), m3 = {};
+    await CS.run(d3, m3, c3, { now, tz: 'Europe/Luxembourg' });
+    const lost = {}; c3.log.length = 0;
+    const r3 = await CS.run(d3, lost, c3, { now, tz: 'Europe/Luxembourg' });
+    assert.strictEqual(c3.log.filter(l => l[0] === 'create').length, 0); assert.strictEqual(r3.relinked, 1); assert.strictEqual(lost.k.eventId, m3.k.eventId);
+  }
+  // two devices synced at the same moment and both made an event: the extra one is removed
+  {
+    const d4 = D([T('q', { time: '11:00' })]), c4 = fakeCal([]), mA = {};
+    await CS.run(d4, mA, c4, { now, tz: 'Europe/Luxembourg' });
+    const extra = await c4.create(CS.eventBody(d4.todos[0], 'Europe/Luxembourg'));
+    assert.strictEqual(c4.ev.size, 2);
+    const r4 = await CS.run(d4, mA, c4, { now, tz: 'Europe/Luxembourg' });
+    assert.strictEqual(r4.duplicatesRemoved, 1); assert.strictEqual(c4.ev.size, 1); assert.ok(c4.ev.has(mA.q.eventId)); assert.ok(!c4.ev.has(extra.id));
+    assert.strictEqual(r4.events.length, 0);
+  }
   console.log('unit tests: all passed');
 })().catch(e => { console.error(e); process.exit(1); });

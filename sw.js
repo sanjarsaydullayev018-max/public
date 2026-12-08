@@ -1,7 +1,7 @@
 /* Offline support. The app's files are kept in a cache named after the version, so the planner opens
  * without a connection. Change VERSION whenever any file changes: the browser then fetches the new
  * files in the background and the app offers a Reload. Google sign-in and Google's APIs are never cached. */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE = 'planner-' + VERSION, FONTS = 'planner-fonts';
 const SHELL = ['./', 'index.html', 'planner.dc.html', 'manifest.webmanifest',
   'app/classical.css', 'app/app.css', 'app/google.js', 'app/calsync.js', 'app/merge.js', 'app/bridge.js', 'app/ui.js', 'app/dc-lite.js', 'app/main.js',

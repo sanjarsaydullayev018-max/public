@@ -135,7 +135,7 @@
           const cur = Remote.local();
           await Remote.put({ savedAt: cur.updatedAt, data: cur });
         }
-        status.lastSync = { at: d, created: res.created.length, updated: res.updated.length, deleted: res.deleted.length, fromGoogle: res.fromGoogle.length, gone: res.goneInGoogle.length };
+        status.lastSync = { at: d, created: res.created.length, updated: res.updated.length, deleted: res.deleted.length, fromGoogle: res.fromGoogle.length, gone: res.goneInGoogle.length, dup: res.duplicatesRemoved || 0 };
         status.lastError = '';
         return out;
       } catch (e) {

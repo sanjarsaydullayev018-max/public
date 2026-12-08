@@ -190,8 +190,11 @@ async function waitFor(fn, ms, what) { const t0 = Date.now(); while (Date.now() 
   const ev = G.cal.get(gmap.pushed[tid] ? gmap.pushed[tid].eventId : JSON.parse([...G.files.values()].find(f => f.name === 'gcal.json').text).pushed[tid].eventId);
   const day = ev.start.date || ev.start.dateTime.slice(0, 10);
   ev.start = { dateTime: day + 'T18:00:00+01:00' }; ev.end = { dateTime: day + 'T19:00:00+01:00' }; ev.summary = 'Phone task (moved in Google)';
-  await pa.click('.pl-sync .btn');
-  await waitFor(() => { const d = drivePlanner(); const t = d && d.data.todos.find(x => x.id === tid); return t && t.time === '18:00'; }, 10000, 'google edit');
+  // a tap while a sync is already running is ignored by the page, so tap again until the change arrives
+  for (let i = 0; i < 4; i++) {
+    await pa.click('.pl-sync .btn');
+    if (await waitFor(() => { const d = drivePlanner(); const t = d && d.data.todos.find(x => x.id === tid); return t && t.time === '18:00'; }, 5000, 'google edit')) break;
+  }
   const t3 = drivePlanner().data.todos.find(x => x.id === tid);
   check(t3.time === '18:00' && t3.dur === 60 && t3.text === 'Phone task (moved in Google)', 'event moved and renamed in Google updates the to-do');
 
