@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>body{margin:0;background:var(--color-bg)} a{color:var(--color-accent-700)} a:hover{color:var(--color-accent)} input[type=date]::-webkit-calendar-picker-indicator{opacity:.45;cursor:pointer}
+    /* Phone layout: applies when the planner itself is 640px wide or less (the mobile app, or a narrow window). Wider screens are unchanged. */
+    :root{--pl-gut:clamp(14px, 4vw, 36.8px)}
+    button,a,label,select{-webkit-tap-highlight-color:color-mix(in srgb, var(--color-accent) 16%, transparent)}
+    .pl-main{overscroll-behavior-y:contain}
+    .pl-tabs{scrollbar-width:none}
+    .pl-tabs::-webkit-scrollbar{display:none}
+    .pl-mob{display:none}
+    /* names wrap onto more lines instead of being cut off */
+    .pl-auto{field-sizing:content;resize:none;overflow:hidden;display:block}
+    .pl-toast{bottom:20px}
+    @media (pointer: coarse){
+      body{touch-action:manipulation}
+      .pl-hit{position:relative}
+      .pl-hit::after{content:"";position:absolute;inset:-11px}
+      .pl-chip{min-height:38px!important}
+      .pl-more{min-height:34px!important;padding:0 8px!important}
+    }
+    @media (max-width: 640px){
+      .pl-desk{display:none}
+      .pl-mob{display:block}
+      .pl-top{align-items:center!important;gap:0 var(--space-3)!important;padding-top:var(--space-2)!important;padding-bottom:var(--space-2)!important}
+      .pl-title{font-size:24px!important;padding-bottom:0!important}
+      .pl-sync{flex:1 1 0;min-width:0;flex-direction:row-reverse;padding-bottom:0!important}
+      .pl-sync .btn{padding:var(--space-2) var(--space-3)}
+      .pl-status{min-width:0;text-align:right}
+      .pl-status span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      /* phone: the six tabs sit in a bar fixed to the bottom edge, all visible at once and in thumb reach */
+      .pl-tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:0!important;margin:0!important;padding:0 4px env(safe-area-inset-bottom,0px);background:var(--color-bg);box-shadow:0 -1px 0 var(--color-divider)}
+      .pl-tab{flex-direction:column;align-items:center!important;justify-content:center;gap:1px!important;min-width:0;min-height:54px;margin:0!important;padding:7px 0 5px!important;border-bottom:0!important;font-size:15px!important}
+      .pl-tab[aria-selected="true"]{box-shadow:inset 0 2px 0 var(--color-accent)}
+      .pl-tab span+span{font-size:10px!important;line-height:12px;min-height:12px}
+      .pl-main{padding-top:var(--space-4)!important;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+      .pl-h2{font-size:28px!important}
+      .pl-cols{gap:var(--space-6)!important}
+      .pl-r3{grid-template-columns:24px minmax(0,1fr) 36px!important}
+      .pl-r2{grid-template-columns:24px minmax(0,1fr)!important}
+      .pl-x{width:36px!important;height:36px!important}
+      .pl-in{font-size:16px!important}
+      .pl-pick{font-size:14px!important;padding:5px 0!important}
+      .pl-journal{min-height:300px!important;padding:0 2px!important}
+      .pl-ggrid{grid-template-columns:minmax(0,1fr)!important}
+      .pl-ghead{grid-template-columns:auto minmax(0,1fr) 32px!important}
+      .pl-gx{width:32px!important;height:32px!important}
+      .pl-ms{grid-template-columns:16px minmax(0,1fr) 32px!important;row-gap:0!important}
+      .pl-ms .pl-ms-date{grid-column:2;grid-row:2;justify-self:start;max-width:none!important;padding:0 0 6px!important}
+      .pl-msx{width:32px!important;height:32px!important}
+      .pl-stages{flex-direction:column!important;overflow-x:visible!important}
+      .pl-stage{flex:none!important;flex-direction:column;align-items:stretch!important;min-width:0!important;max-width:none!important}
+      .pl-stage>article{flex:none!important}
+      .pl-arrow{align-self:center;transform:rotate(90deg)}
+      .pl-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      .pl-toast{bottom:calc(66px + env(safe-area-inset-bottom,0px))!important}
+      .pl-srch{padding-bottom:0!important}
+    }
+    /* tablet and narrow windows: the list and the calendar no longer fit side by side, so the calendar goes on top instead of below a long list */
+    @media (min-width: 641px) and (max-width: 920px){
+      .pl-cal{order:-1;flex-basis:100%!important}
+    }
+  </style>
+</helmet>
+<div data-screen-label="To-do and goals" style="display:flex;flex-direction:column;height:100dvh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body)">
+  <header class="pl-top" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2) var(--space-6);padding:var(--space-4) clamp(14px, 4vw, 36.8px) 0;border-bottom:1px solid var(--color-divider)">
+    <span class="pl-title" style="font-family:var(--font-heading);font-size:28px;line-height:1;letter-spacing:-0.015em;padding-bottom:var(--space-3)">Planner</span>
+    <div class="pl-sync" style="display:flex;align-items:center;gap:var(--space-2);padding-bottom:var(--space-2)">
+      <button class="btn btn-primary" onClick="{{ cs.sync }}" title="{{ cs.tip }}" style="white-space:nowrap;flex:none">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>{{ cs.btn }}
+      </button>
+      <span class="pl-status" style="display:flex;flex-direction:column;font-size:11px;line-height:1.35;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">
+        <span class="pl-desk">{{ cs.l1 }}</span>
+        <span class="pl-desk">{{ cs.l2 }}</span>
+        <span class="pl-mob">{{ cs.m1 }}</span>
+        <span class="pl-mob">{{ cs.m2 }}</span>
+      </span>
+    </div>
+    <div class="pl-srch" style="display:flex;gap:var(--space-2);padding-bottom:var(--space-2)">
+      <button class="btn btn-secondary btn-icon" onClick="{{ search.toggle }}" aria-label="Search" aria-pressed="{{ search.on }}" title="Search · press /"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></button>
+      <button class="btn btn-secondary btn-icon" onClick="{{ cs.settings }}" aria-label="Settings" title="Settings: Google account, backup, install"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+    </div>
+    <nav role="tablist" class="pl-tabs" style="display:flex;flex-wrap:wrap;gap:0 var(--space-4);margin-left:auto">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+        <button role="tab" class="pl-tab" title="{{ t.tip }}" aria-selected="{{ t.active }}" onClick="{{ t.pick }}" style="display:flex;align-items:baseline;gap:6px;padding:var(--space-2) 2px var(--space-3);margin-bottom:-1px;border:0;border-bottom:2px solid {{ t.mark }};border-radius:0;background:transparent;cursor:pointer;font-family:var(--font-heading);font-size:20px;line-height:1.1;color:{{ t.color }}" style-hover="color:var(--color-accent-700)">
+          <span>{{ t.label }}</span>
+          <span style="font-family:var(--font-body);font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ t.count }}</span>
+        </button>
+      </sc-for>
+    </nav>
+  </header>
+  <main class="pl-main" style="flex:1;min-height:0;overflow:auto;padding:var(--space-6) clamp(14px, 4vw, 36.8px) var(--space-8)">
+    <sc-if value="{{ search.on }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:var(--space-3);max-width:860px">
+        <div style="display:grid;grid-template-columns:20px minmax(0,1fr) 36px;align-items:center;gap:10px;padding-bottom:var(--space-1);border-bottom:1px solid var(--color-text);color:var(--color-neutral-700)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+          <input class="pl-in" data-search="1" value="{{ search.q }}" onChange="{{ search.onQ }}" placeholder="Search to-dos, steps, goals, journal and calendar" aria-label="Search" enterkeyhint="search" autocomplete="off" style="border:0;border-radius:0;outline:none;background:transparent;font-family:var(--font-heading);font-size:22px;color:var(--color-text);padding:4px 0;width:100%;min-width:0">
+          <button class="btn btn-secondary btn-icon" onClick="{{ search.close }}" aria-label="Close search" title="Close · Esc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+        </div>
+        <span style="font-size:12px;color:var(--color-neutral-700)">{{ search.note }}</span>
+        <div style="display:flex;flex-direction:column">
+          <sc-for list="{{ search.hits }}" as="h" hint-placeholder-count="0">
+            <button onClick="{{ h.go }}" style="display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:10px 0;border:0;border-bottom:1px solid var(--color-divider);border-radius:0;background:transparent;text-align:left;font:inherit;font-size:14px;line-height:1.4;color:var(--color-text);cursor:pointer" style-hover="background:color-mix(in srgb, var(--color-text) 4%, transparent)">
+              <span style="font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-accent-700)">{{ h.kind }}</span>
+              <span style="min-width:0;overflow-wrap:anywhere;text-decoration:{{ h.deco }};color:{{ h.color }}">{{ h.text }}</span>
+              <span style="font-size:12px;color:var(--color-neutral-700);white-space:nowrap;font-variant-numeric:tabular-nums">{{ h.when }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ vList }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-direction:column;gap:var(--space-6)">
+        <header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--space-4);padding-bottom:var(--space-3);border-bottom:1px solid var(--color-divider)">
+          <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+            <span style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-700);font-variant-numeric:tabular-nums">{{ list.kicker }}</span>
+            <h2 class="pl-h2" style="font-size:36px;font-weight:400;line-height:1.05;margin:0;font-variant-numeric:tabular-nums">{{ list.title }}</h2>
+          </div>
+          <div style="display:flex;flex:none;align-items:center;gap:var(--space-1);white-space:nowrap">
+            <span style="font-size:13px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums;margin-right:var(--space-2)">{{ list.summary }}</span>
+            <button class="btn btn-ghost" onClick="{{ list.reset }}">{{ list.resetLabel }}</button>
+            <button class="btn btn-secondary btn-icon" onClick="{{ list.prev }}" aria-label="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></button>
+            <button class="btn btn-secondary btn-icon" onClick="{{ list.next }}" aria-label="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button>
+          </div>
+        </header>
+        <sc-if value="{{ nudge.show }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--color-accent);border-radius:var(--radius-md);background:var(--color-accent-100)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)">
+              <span style="font-family:var(--font-heading);font-size:20px;line-height:1.2;color:var(--color-accent-900)">How was today?</span>
+              <button class="btn btn-ghost" onClick="{{ nudge.dismiss }}" style="font-size:13px;white-space:nowrap;flex:none">Not now</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <sc-for list="{{ moodChips }}" as="m" hint-placeholder-count="0">
+              <button class="pl-chip" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 10px;border:1px solid var(--color-accent-300);border-radius:var(--radius-sm);background:var(--color-bg);color:{{ m.color }};font-family:var(--font-body);font-size:13px;line-height:1.2;cursor:pointer" style-hover="border-color:var(--color-accent)" style-active="background:var(--color-accent-200)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.d }}"></path></svg>
+                <span>{{ m.label }}</span>
+              </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <div class="pl-cols" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-8)">
+          <sc-if value="{{ vMonthMob }}" hint-placeholder-val="{{ false }}">
+            <div style="flex:1 1 100%;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)">
+              <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--color-divider);border-left:1px solid var(--color-divider)">
+                <sc-for list="{{ mc.dows }}" as="w" hint-placeholder-count="7">
+                  <div style="padding:6px 0 5px;text-align:center;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-700);border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider)">{{ w }}</div>
+                </sc-for>
+                <sc-for list="{{ mc.cells }}" as="c" hint-placeholder-count="35">
+                  <button onClick="{{ c.open }}" aria-label="{{ c.aria }}" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:52px;margin:0;padding:7px 2px 6px;border:0;border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider);border-radius:0;background:{{ c.bgM }};font:inherit;color:inherit;cursor:pointer" style-active="background:var(--color-accent-200)">
+                    <span style="font-family:var(--font-heading);font-size:18px;line-height:1;font-variant-numeric:tabular-nums;color:{{ c.numM }};text-decoration:{{ c.numDeco }};text-decoration-color:var(--color-accent);text-underline-offset:3px">{{ c.num }}</span>
+                    <span aria-hidden="true" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;max-width:100%;min-height:8px">
+                      <sc-for list="{{ c.dots }}" as="d" hint-placeholder-count="0">
+                        <span style="display:block;width:7px;height:7px;border-radius:{{ d.r }};background:{{ d.bg }};border:1px solid {{ d.bd }}"></span>
+                      </sc-for>
+                      <sc-if value="{{ c.hasMore }}" hint-placeholder-val="{{ false }}">
+                        <span style="font-size:10px;line-height:1;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ c.more }}</span>
+                      </sc-if>
+                    </span>
+                    <sc-if value="{{ c.hasMi }}" hint-placeholder-val="{{ false }}">
+                      <svg aria-hidden="true" style="position:absolute;top:4px;right:3px;color:{{ c.mi.color }}" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ c.mi.d }}"></path></svg>
+                    </sc-if>
+                  </button>
+                </sc-for>
+              </div>
+              <sc-if value="{{ mc.hasMoods }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-1) 0 var(--space-2);border-bottom:1px solid var(--color-divider);font-size:12px">
+                  <span style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700)">Moods this month</span>
+                  <sc-for list="{{ mc.moods }}" as="m" hint-placeholder-count="0">
+                    <span style="display:flex;align-items:center;gap:4px;color:{{ m.color }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.d }}"></path></svg>{{ m.label }}<span style="font-variant-numeric:tabular-nums;color:var(--color-neutral-700)">{{ m.count }}</span></span>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <p style="margin:0;font-size:12px;color:var(--color-neutral-700);text-wrap:pretty">Tap a day to open it. Gold dots are your to-dos (hollow once done), dark squares are Google Calendar events, and the small icon in a corner is that day’s mood.</p>
+            </div>
+          </sc-if>
+          <div style="flex:1 1 300px;max-width:760px;min-width:0;display:flex;flex-direction:column;gap:var(--space-6)">
+            <sc-if value="{{ rv.show }}" hint-placeholder-val="{{ false }}">
+              <section style="display:flex;flex-direction:column">
+                <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-1) var(--space-3);padding-bottom:var(--space-1);border-bottom:1px solid var(--color-text)">
+                  <div style="display:flex;align-items:baseline;gap:var(--space-2);min-width:0">
+                    <svg style="flex:none;align-self:center;color:var(--color-accent-700)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>
+                    <span style="font-family:var(--font-heading);font-size:21px;line-height:1.2">{{ rv.title }}</span>
+                    <span style="font-size:12px;color:var(--color-neutral-700)">{{ rv.sub }}</span>
+                  </div>
+                  <span style="font-size:12px;color:var(--color-accent-700);font-variant-numeric:tabular-nums;white-space:nowrap">{{ rv.count }}</span>
+                </div>
+                <sc-for list="{{ rv.items }}" as="r" hint-placeholder-count="0">
+                  <div class="pl-r3" style="display:grid;grid-template-columns:20px minmax(0,1fr) 28px;align-items:center;gap:10px;min-height:42px;border-bottom:1px solid var(--color-divider)">
+                    <button class="pl-hit" onClick="{{ r.toggle }}" aria-pressed="{{ r.done }}" aria-label="{{ r.aria }}" style="justify-self:center;width:18px;height:18px;padding:0;border:1px solid {{ r.box }};border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-accent-700)" style-hover="border-color:var(--color-accent)"><svg style="opacity:{{ r.tick }}" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></button>
+                    <input class="pl-in" value="{{ r.text }}" onChange="{{ r.onText }}" onBlur="{{ r.onBlur }}" aria-label="Review item" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:15px;color:{{ r.color }};text-decoration:{{ r.deco }};padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)">
+                    <button class="pl-x" onClick="{{ r.remove }}" aria-label="Remove from every review" title="Remove from every review" style="width:28px;height:28px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-neutral-600)" style-hover="color:var(--color-accent-700);background:var(--color-neutral-200)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                  </div>
+                </sc-for>
+                <label class="pl-r2" style="display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:10px;min-height:38px;border-bottom:1px solid var(--color-divider);color:var(--color-neutral-600)">
+                  <svg style="justify-self:center" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                  <input class="pl-in" placeholder="{{ rv.addPh }}" onKeyDown="{{ rv.addKey }}" enterkeyhint="done" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:13px;color:var(--color-text);padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)">
+                </label>
+                <sc-if value="{{ rv.empty }}" hint-placeholder-val="{{ false }}">
+                  <p style="margin:var(--space-2) 0 0;font-size:12px;color:var(--color-neutral-700);text-wrap:pretty">{{ rv.hint }}</p>
+                </sc-if>
+              </section>
+            </sc-if>
+            <div style="display:flex;flex-direction:column">
+              <label class="pl-r2" style="display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--color-divider);color:var(--color-neutral-600)">
+                <svg style="justify-self:center" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                <input data-new-todo="1" placeholder="{{ list.placeholder }}" onKeyDown="{{ list.addKey }}" enterkeyhint="done" style="border:0;border-radius:0;outline:none;background:transparent;font-family:var(--font-heading);font-size:21px;color:var(--color-text);padding:4px 0;width:100%;min-width:0">
+              </label>
+              <sc-for list="{{ list.groups }}" as="grp" hint-placeholder-count="1">
+                <div style="display:flex;flex-direction:column">
+                  <sc-if value="{{ grp.hasHeader }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-4) 0 var(--space-1);border-bottom:1px solid var(--color-divider)">
+                      <span style="font-family:var(--font-heading);font-size:20px;line-height:1.2;color:{{ grp.color }}">{{ grp.label }}</span>
+                      <span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ grp.sub }}</span>
+                      <sc-if value="{{ grp.hasMood }}" hint-placeholder-val="{{ false }}">
+                        <label title="{{ grp.mood.title }}" style="position:relative;display:flex;align-items:center;gap:5px;align-self:center;margin-left:auto;min-width:0;min-height:32px;padding:0 8px;border-radius:var(--radius-sm);font-size:12px;line-height:1.3;color:{{ grp.mood.color }};opacity:{{ grp.mood.op }};cursor:pointer" style-hover="background:var(--color-neutral-200)">
+                          <svg aria-hidden="true" style="flex:none" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ grp.mood.d }}"></path></svg>
+                          <span style="white-space:nowrap">{{ grp.mood.label }}</span>
+                          <select value="{{ grp.mood.value }}" onChange="{{ grp.mood.onChange }}" aria-label="{{ grp.mood.title }}" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px">
+                            <sc-for list="{{ moodOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                          </select>
+                        </label>
+                      </sc-if>
+                    </div>
+                  </sc-if>
+                  <sc-for list="{{ grp.items }}" as="t" hint-placeholder-count="0">
+                    <div style="display:flex;flex-direction:column;padding:4px 0;border-bottom:1px solid var(--color-divider)">
+                      <div style="display:grid;grid-template-columns:{{ list.rowCols }};align-items:center;gap:10px;min-height:38px">
+                        <sc-if value="{{ list.hasDrag }}" hint-placeholder-val="{{ false }}">
+                          <span draggable="true" onDragStart="{{ t.onDragStart }}" onDragEnd="{{ clearOver }}" title="Drag onto the calendar" style="display:grid;place-items:center;height:28px;cursor:grab;color:var(--color-neutral-500)" style-hover="color:var(--color-accent-700)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="19" r="1"></circle></svg></span>
+                        </sc-if>
+                        <button class="pl-hit" onClick="{{ t.toggle }}" aria-label="Mark done" style="justify-self:center;width:18px;height:18px;padding:0;border:1px solid var(--color-neutral-600);border-radius:var(--radius-sm);background:transparent;cursor:pointer" style-hover="border-color:var(--color-accent)"></button>
+                        <textarea class="pl-in pl-auto" rows="1" value="{{ t.text }}" onChange="{{ t.onText }}" onBlur="{{ t.onBlur }}" onKeyDown="{{ oneLine }}" aria-label="To-do" enterkeyhint="done" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:15px;line-height:1.4;color:inherit;margin:0;padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)"></textarea>
+                        <button class="pl-x" onClick="{{ t.remove }}" aria-label="Remove" style="width:28px;height:28px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-neutral-600)" style-hover="color:var(--color-accent-700);background:var(--color-neutral-200)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                      </div>
+                      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:0 0 4px {{ list.indent }};color:var(--color-neutral-600)">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        <sc-if value="{{ list.isWeek }}" hint-placeholder-val="{{ false }}">
+                          <select class="pl-pick" value="{{ t.date }}" onChange="{{ t.onDate }}" aria-label="Day" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-neutral-800);font-variant-numeric:tabular-nums;padding:2px 0;cursor:pointer" style-focus="border-bottom-color:var(--color-accent)">
+                            <sc-for list="{{ list.dayOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                          </select>
+                        </sc-if>
+                        <sc-if value="{{ list.isMonth }}" hint-placeholder-val="{{ false }}">
+                          <input class="pl-pick" type="date" value="{{ t.date }}" min="{{ list.min }}" max="{{ list.max }}" onChange="{{ t.onDate }}" onBlur="{{ t.onDateBlur }}" aria-label="Date" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-neutral-800);font-variant-numeric:tabular-nums;padding:2px 0" style-focus="border-bottom-color:var(--color-accent)">
+                        </sc-if>
+                        <select class="pl-pick" value="{{ t.time }}" onChange="{{ t.onTime }}" aria-label="Time" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-neutral-800);font-variant-numeric:tabular-nums;padding:2px 0;cursor:pointer" style-focus="border-bottom-color:var(--color-accent)">
+                          <sc-for list="{{ t.timeOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                        </select>
+                        <sc-if value="{{ t.hasTime }}" hint-placeholder-val="{{ false }}">
+                          <select class="pl-pick" value="{{ t.dur }}" onChange="{{ t.onDur }}" aria-label="Duration" title="How long it takes" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-neutral-800);font-variant-numeric:tabular-nums;padding:2px 0;cursor:pointer" style-focus="border-bottom-color:var(--color-accent)">
+                            <sc-for list="{{ t.durOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                          </select>
+                        </sc-if>
+                        <sc-for list="{{ t.badges }}" as="b" hint-placeholder-count="0">
+                          <span title="{{ b.title }}" style="max-width:170px;font-size:11px;line-height:1.3;color:var(--color-neutral-700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ b.text }}</span>
+                        </sc-for>
+                        <sc-if value="{{ t.hasCarried }}" hint-placeholder-val="{{ false }}">
+                          <span style="font-size:11px;font-style:italic;color:var(--color-accent-700)">{{ t.carried }}</span>
+                        </sc-if>
+                        <sc-if value="{{ t.hasClash }}" hint-placeholder-val="{{ false }}">
+                          <span title="{{ t.clashTitle }}" style="max-width:220px;padding:1px 6px;border:1px dashed var(--color-accent-700);border-radius:var(--radius-sm);font-size:11px;line-height:1.3;color:var(--color-accent-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.clash }}</span>
+                        </sc-if>
+                        <button class="pl-more" onClick="{{ t.toggleOpen }}" aria-expanded="{{ t.open }}" title="Repeat, goal and steps" style="display:flex;align-items:center;gap:3px;margin-left:auto;min-height:24px;padding:0 4px;border:0;border-radius:var(--radius-sm);background:transparent;cursor:pointer;font:inherit;font-size:11px;color:var(--color-neutral-700)" style-hover="color:var(--color-accent-700);background:var(--color-neutral-200)">{{ t.moreLabel }}<svg style="transform:rotate({{ t.chev }})" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+                      </div>
+                      <sc-if value="{{ t.open }}" hint-placeholder-val="{{ false }}">
+                        <div style="display:flex;flex-direction:column;gap:var(--space-2);margin:2px 0 6px {{ list.indent }};padding:var(--space-2) var(--space-3);border-left:2px solid var(--color-accent-300);background:color-mix(in srgb, var(--color-text) 3%, transparent)">
+                          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);font-size:12px;color:var(--color-neutral-700)">
+                            <label style="display:flex;align-items:center;gap:6px">Repeat
+                              <select class="pl-pick" value="{{ t.repeat }}" onChange="{{ t.onRepeat }}" aria-label="Repeat" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-neutral-800);font-variant-numeric:tabular-nums;padding:2px 0;cursor:pointer" style-focus="border-bottom-color:var(--color-accent)">
+                                <sc-for list="{{ repeatOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                              </select>
+                            </label>
+                            <sc-if value="{{ hasGoals }}" hint-placeholder-val="{{ false }}">
+                              <label style="display:flex;align-items:center;gap:6px;min-width:0">Goal
+                                <select class="pl-pick" value="{{ t.goalId }}" onChange="{{ t.onGoal }}" aria-label="Goal" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-neutral-800);font-variant-numeric:tabular-nums;padding:2px 0;cursor:pointer;max-width:210px" style-focus="border-bottom-color:var(--color-accent)">
+                                  <sc-for list="{{ goalOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                                </select>
+                              </label>
+                            </sc-if>
+                          </div>
+                          <div style="display:flex;flex-direction:column">
+                            <span style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700)">Steps</span>
+                            <sc-for list="{{ t.steps }}" as="s" hint-placeholder-count="0">
+                              <div style="display:grid;grid-template-columns:18px minmax(0,1fr) 28px;align-items:center;gap:8px;min-height:34px">
+                                <button class="pl-hit" onClick="{{ s.toggle }}" aria-pressed="{{ s.done }}" aria-label="Step done" style="justify-self:center;width:16px;height:16px;padding:0;border:1px solid {{ s.box }};border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-accent-700)" style-hover="border-color:var(--color-accent)"><svg style="opacity:{{ s.tick }}" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></button>
+                                <input class="pl-in" value="{{ s.text }}" onChange="{{ s.onText }}" onBlur="{{ s.onBlur }}" aria-label="Step" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:13px;color:{{ s.color }};text-decoration:{{ s.deco }};padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)">
+                                <button class="pl-x" onClick="{{ s.remove }}" aria-label="Remove step" style="width:28px;height:28px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-neutral-600)" style-hover="color:var(--color-accent-700);background:var(--color-neutral-200)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                              </div>
+                            </sc-for>
+                            <label style="display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:8px;min-height:34px;color:var(--color-neutral-600)">
+                              <svg style="justify-self:center" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                              <input class="pl-in" placeholder="Add a step and press Enter" onKeyDown="{{ t.addStepKey }}" enterkeyhint="done" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:13px;color:var(--color-text);padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)">
+                            </label>
+                          </div>
+                        </div>
+                      </sc-if>
+                    </div>
+                  </sc-for>
+                  <sc-for list="{{ grp.gev }}" as="k" hint-placeholder-count="0">
+                    <a href="{{ k.link }}" target="_blank" rel="noopener" style="display:flex;align-items:baseline;gap:10px;min-height:40px;padding:10px 0 10px 34px;border-bottom:1px solid var(--color-divider);color:var(--color-neutral-800);text-decoration:none;font-size:14px;line-height:1.35" style-hover="color:var(--color-accent-700)"><span style="flex:none;min-width:44px;font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ k.time }}</span><span style="min-width:0;font-style:italic;overflow-wrap:anywhere">{{ k.text }}</span></a>
+                  </sc-for>
+                  <sc-if value="{{ grp.hasAdd }}" hint-placeholder-val="{{ false }}">
+                    <label class="pl-r2" style="display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:10px;min-height:36px;color:var(--color-neutral-600)">
+                      <svg style="justify-self:center" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                      <input class="pl-in" placeholder="{{ grp.addPh }}" onKeyDown="{{ grp.addKey }}" enterkeyhint="done" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:13px;color:var(--color-text);padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)">
+                    </label>
+                  </sc-if>
+                </div>
+              </sc-for>
+              <sc-if value="{{ list.noOpen }}" hint-placeholder-val="{{ true }}">
+                <p style="margin:var(--space-4) 0 0;font-size:13px;color:var(--color-neutral-700)">{{ list.emptyMsg }}</p>
+              </sc-if>
+            </div>
+            <sc-if value="{{ hasDayEvents }}" hint-placeholder-val="{{ false }}">
+              <section style="display:flex;flex-direction:column">
+                <h6 style="margin:0;padding-bottom:var(--space-1);border-bottom:1px solid var(--color-divider);color:var(--color-neutral-800)">From Google Calendar</h6>
+                <sc-for list="{{ dayEvents }}" as="k" hint-placeholder-count="0">
+                  <a href="{{ k.link }}" target="_blank" rel="noopener" style="display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--color-divider);color:var(--color-text);text-decoration:none;font-size:14px" style-hover="color:var(--color-accent-700)"><span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ k.time }}</span><span>{{ k.text }}</span></a>
+                </sc-for>
+              </section>
+            </sc-if>
+            <sc-if value="{{ list.showDone }}" hint-placeholder-val="{{ false }}">
+              <section style="display:flex;flex-direction:column">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding-bottom:var(--space-1);border-bottom:1px solid var(--color-divider)">
+                  <h6 style="margin:0;color:var(--color-neutral-800)">Done</h6>
+                  <button class="btn btn-ghost" onClick="{{ list.clearDone }}" style="font-size:13px;white-space:nowrap;flex:none">Clear done</button>
+                </div>
+                <sc-for list="{{ list.done }}" as="t" hint-placeholder-count="0">
+                  <div style="display:grid;grid-template-columns:{{ list.rowCols }};align-items:center;gap:10px;min-height:42px;border-bottom:1px solid var(--color-divider)">
+                    <sc-if value="{{ list.hasDrag }}" hint-placeholder-val="{{ false }}"><span></span></sc-if>
+                    <button class="pl-hit" onClick="{{ t.toggle }}" aria-label="Mark not done" style="justify-self:center;width:18px;height:18px;padding:0;border:1px solid var(--color-accent);border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-accent-700)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></button>
+                    <textarea class="pl-in pl-auto" rows="1" value="{{ t.text }}" onChange="{{ t.onText }}" onBlur="{{ t.onBlur }}" onKeyDown="{{ oneLine }}" aria-label="To-do" enterkeyhint="done" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:15px;line-height:1.4;color:var(--color-neutral-700);text-decoration:line-through;margin:0;padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)"></textarea>
+                    <button class="pl-x" onClick="{{ t.remove }}" aria-label="Remove" style="width:28px;height:28px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-neutral-600)" style-hover="color:var(--color-accent-700);background:var(--color-neutral-200)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                  </div>
+                </sc-for>
+              </section>
+            </sc-if>
+          </div>
+          <sc-if value="{{ vDayJournal }}" hint-placeholder-val="{{ true }}">
+            <section style="flex:1.4 1 300px;min-width:0;display:flex;flex-direction:column">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:48px;border-bottom:1px solid var(--color-divider)">
+                <h6 style="margin:0;color:var(--color-neutral-800)">Journal</h6>
+                <div style="display:flex;align-items:center;gap:var(--space-2)">
+                  <sc-for list="{{ jn.actions }}" as="a" hint-placeholder-count="0">
+                    <button class="btn btn-ghost" onClick="{{ a.run }}" title="{{ a.tip }}" style="font-size:13px;white-space:nowrap">{{ a.label }}</button>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3) 0;border-bottom:1px solid var(--color-divider)">
+                <span style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700)">Mood</span>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <sc-for list="{{ moodChips }}" as="m" hint-placeholder-count="10">
+                    <button class="pl-chip" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 10px;border:1px solid {{ m.border }};border-radius:var(--radius-sm);background:{{ m.bg }};color:{{ m.color }};font-family:var(--font-body);font-size:13px;line-height:1.2;cursor:pointer" style-hover="border-color:var(--color-accent)" style-active="background:var(--color-accent-200)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.d }}"></path></svg>
+                      <span>{{ m.label }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+              <sc-if value="{{ jn.form }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;gap:var(--space-2);max-width:440px;padding:var(--space-4) 0">
+                  <span style="font-family:var(--font-heading);font-size:21px;line-height:1.2">{{ jn.formTitle }}</span>
+                  <p style="margin:0;font-size:12.5px;line-height:1.5;color:var(--color-neutral-700);text-wrap:pretty">{{ jn.formHint }}</p>
+                  <input class="input pl-in" type="password" data-jp1="1" placeholder="Passphrase" autocomplete="off" onKeyDown="{{ jn.formKey }}" aria-label="Passphrase">
+                  <sc-if value="{{ jn.formTwo }}" hint-placeholder-val="{{ false }}">
+                    <input class="input pl-in" type="password" data-jp2="1" placeholder="Repeat the passphrase" autocomplete="off" onKeyDown="{{ jn.formKey }}" aria-label="Repeat the passphrase">
+                  </sc-if>
+                  <sc-if value="{{ jn.hasErr }}" hint-placeholder-val="{{ false }}">
+                    <span role="alert" style="font-size:12.5px;color:var(--color-accent-800)">{{ jn.err }}</span>
+                  </sc-if>
+                  <div style="display:flex;align-items:center;gap:var(--space-2)">
+                    <button class="btn btn-primary" onClick="{{ jn.submit }}" disabled="{{ jn.busy }}" style="white-space:nowrap">{{ jn.submitLabel }}</button>
+                    <sc-if value="{{ jn.canCancel }}" hint-placeholder-val="{{ false }}">
+                      <button class="btn btn-ghost" onClick="{{ jn.cancel }}">Cancel</button>
+                    </sc-if>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ jn.showText }}" hint-placeholder-val="{{ true }}">
+              <textarea class="pl-journal" value="{{ journal }}" onChange="{{ onJournal }}" aria-label="Journal for the day" placeholder="Write about the day…" style="display:block;width:100%;min-height:420px;margin:0;padding:0 var(--space-4);border:0;border-radius:0;outline:none;resize:vertical;background-color:transparent;background-image:repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--color-divider) 31px, var(--color-divider) 32px);background-attachment:local;font-family:'Times New Roman', Times, serif;font-size:17px;line-height:32px;text-align:justify;color:var(--color-text);caret-color:var(--color-accent)"></textarea>
+              </sc-if>
+            </section>
+          </sc-if>
+          <sc-if value="{{ vWeekCal }}" hint-placeholder-val="{{ false }}">
+            <div class="pl-cal" style="flex:2.4 1 520px;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)">
+              <div style="overflow-x:auto">
+                <div style="min-width:600px;display:flex;flex-direction:column;border-top:1px solid var(--color-divider);border-left:1px solid var(--color-divider)">
+                  <div style="overflow-y:hidden;scrollbar-gutter:stable">
+                    <div style="display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr))">
+                      <span style="border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider)"></span>
+                      <sc-for list="{{ wk.head }}" as="d" hint-placeholder-count="7">
+                        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:6px 4px 4px;border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider);box-shadow:{{ d.mark }}">
+                          <div style="display:flex;align-items:baseline;gap:5px">
+                            <span style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700)">{{ d.name }}</span>
+                            <span style="font-family:var(--font-heading);font-size:18px;line-height:1;font-variant-numeric:tabular-nums;color:{{ d.color }}">{{ d.num }}</span>
+                          </div>
+                          <label title="{{ d.mood.title }}" style="position:relative;display:flex;align-items:center;gap:4px;max-width:100%;min-width:0;padding:1px 5px;border-radius:var(--radius-sm);font-size:11px;line-height:1.3;color:{{ d.mood.color }};opacity:{{ d.mood.op }};cursor:pointer" style-hover="background:var(--color-neutral-200);opacity:1">
+                            <svg style="flex:none" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ d.mood.d }}"></path></svg>
+                            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ d.mood.label }}</span>
+                            <select value="{{ d.mood.value }}" onChange="{{ d.mood.onChange }}" aria-label="Mood" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px">
+                              <sc-for list="{{ moodOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                            </select>
+                          </label>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <div style="display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr))">
+                      <span style="padding:4px 6px;font-size:10px;line-height:1.2;letter-spacing:0.06em;text-transform:uppercase;color:var(--color-neutral-700);border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-text)">Any time</span>
+                      <sc-for list="{{ wk.any }}" as="c" hint-placeholder-count="7">
+                        <div onDragOver="{{ c.onOver }}" onDrop="{{ c.onDrop }}" style="display:flex;flex-direction:column;gap:2px;min-height:30px;min-width:0;padding:2px;border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-text);background:{{ c.bg }}">
+                          <sc-for list="{{ c.gev }}" as="k" hint-placeholder-count="0">
+                            <a href="{{ k.link }}" target="_blank" rel="noopener" title="{{ k.title }}" style="display:block;padding:2px 6px;border:1px solid var(--color-neutral-500);border-radius:var(--radius-sm);color:var(--color-neutral-800);font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none" style-hover="border-color:var(--color-accent);color:var(--color-accent-700)">{{ k.text }}</a>
+                          </sc-for>
+                          <sc-for list="{{ c.chips }}" as="k" hint-placeholder-count="0">
+                            <span draggable="true" onDragStart="{{ k.onDragStart }}" onDragEnd="{{ clearOver }}" title="{{ k.title }}" style="display:block;padding:2px 6px;border:1px solid var(--color-accent);border-radius:var(--radius-sm);background:var(--color-accent-100);color:var(--color-accent-800);font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;text-decoration:{{ k.deco }};opacity:{{ k.op }}">{{ k.text }}</span>
+                          </sc-for>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                  <div ref="{{ calRef }}" style="position:relative;max-height:60vh;overflow-y:auto;scrollbar-gutter:stable">
+                    <div style="display:grid;grid-template-columns:48px repeat(7,minmax(0,1fr))">
+                      <div style="display:flex;flex-direction:column;border-right:1px solid var(--color-divider)">
+                        <sc-for list="{{ wk.hoursCol }}" as="r" hint-placeholder-count="12">
+                          <span data-h="{{ r.h }}" style="flex:none;height:{{ wk.hourH }};padding:4px 6px;font-size:11px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums;border-bottom:1px solid var(--color-divider)">{{ r.label }}</span>
+                        </sc-for>
+                      </div>
+                      <sc-for list="{{ wk.cols }}" as="c" hint-placeholder-count="7">
+                        <div onDragOver="{{ c.onOver }}" onDrop="{{ c.onDrop }}" style="position:relative;min-width:0;border-right:1px solid var(--color-divider)">
+                          <sc-for list="{{ c.slots }}" as="s" hint-placeholder-count="12">
+                            <div style="height:{{ wk.hourH }};border-bottom:1px solid var(--color-divider);background:{{ s.bg }}"></div>
+                          </sc-for>
+                          <sc-for list="{{ c.evs }}" as="k" hint-placeholder-count="0">
+                            <a href="{{ k.link }}" target="_blank" rel="noopener" title="{{ k.title }}" style="position:absolute;top:{{ k.top }};height:{{ k.height }};left:{{ k.left }};width:{{ k.width }};display:block;padding:1px 5px;border:{{ k.bd }};border-radius:var(--radius-sm);background:var(--color-bg);color:var(--color-neutral-800);font-size:11.5px;line-height:1.25;overflow:hidden;overflow-wrap:anywhere;text-decoration:none" style-hover="border-color:var(--color-accent);color:var(--color-accent-700)">{{ k.text }}</a>
+                          </sc-for>
+                          <sc-for list="{{ c.blocks }}" as="k" hint-placeholder-count="0">
+                            <span draggable="true" onDragStart="{{ k.onDragStart }}" onDragEnd="{{ clearOver }}" title="{{ k.title }}" style="position:absolute;top:{{ k.top }};height:{{ k.height }};left:{{ k.left }};width:{{ k.width }};display:block;padding:1px 5px;border:{{ k.bd }};border-radius:var(--radius-sm);background:var(--color-accent-100);color:var(--color-accent-800);font-size:11.5px;line-height:1.25;overflow:hidden;overflow-wrap:anywhere;cursor:grab;text-decoration:{{ k.deco }};opacity:{{ k.op }}">{{ k.text }}</span>
+                          </sc-for>
+                          <sc-if value="{{ c.hasNow }}" hint-placeholder-val="{{ false }}">
+                            <span aria-hidden="true" style="position:absolute;left:0;right:0;top:{{ c.nowTop }};height:0;border-top:2px solid var(--color-accent);pointer-events:none"></span>
+                          </sc-if>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <sc-if value="{{ wk.hasMoods }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-1) 0 var(--space-2);border-bottom:1px solid var(--color-divider);font-size:12px">
+                  <span style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700)">Moods this week</span>
+                  <sc-for list="{{ wk.moods }}" as="m" hint-placeholder-count="0">
+                    <span style="display:flex;align-items:center;gap:4px;color:{{ m.color }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.d }}"></path></svg>{{ m.label }}<span style="font-variant-numeric:tabular-nums;color:var(--color-neutral-700)">{{ m.count }}</span></span>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <p style="margin:0;font-size:12px;color:var(--color-neutral-700);text-wrap:pretty">Each block is as tall as the to-do is long. Two at the same time sit side by side; more than two are drawn just below with a dashed edge. Drag a to-do onto a half hour to move it, or set its day, time and length in the list. Grey outlined blocks come from Google Calendar; click one to open it there. The gold line is now. Tap “Mood” under a date to record how the day felt.</p>
+            </div>
+          </sc-if>
+          <sc-if value="{{ vMonthCal }}" hint-placeholder-val="{{ false }}">
+            <div class="pl-cal" style="flex:2.4 1 520px;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)">
+              <div style="overflow-x:auto">
+                <div style="min-width:560px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--color-divider);border-left:1px solid var(--color-divider)">
+                  <sc-for list="{{ mc.dows }}" as="w" hint-placeholder-count="7">
+                    <div style="padding:6px var(--space-2);font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700);border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider)">{{ w }}</div>
+                  </sc-for>
+                  <sc-for list="{{ mc.cells }}" as="c" hint-placeholder-count="35">
+                    <div onDragOver="{{ c.onOver }}" onDrop="{{ c.onDrop }}" style="display:flex;flex-direction:column;gap:2px;min-height:84px;min-width:0;padding:4px 6px 6px;border-right:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider);background:{{ c.bg }};opacity:{{ c.op }}">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0">
+                        <span style="flex:none;font-family:var(--font-heading);font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums;color:{{ c.numColor }};text-decoration:{{ c.numDeco }};text-decoration-color:var(--color-accent);text-underline-offset:4px">{{ c.num }}</span>
+                        <label title="{{ c.mood.title }}" style="position:relative;display:flex;align-items:center;gap:3px;min-width:0;padding:1px 3px;border-radius:var(--radius-sm);font-size:10.5px;line-height:1.3;color:{{ c.mood.color }};opacity:{{ c.mood.op }};cursor:pointer" style-hover="background:var(--color-neutral-200);opacity:1">
+                          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.mood.short }}</span>
+                          <svg style="flex:none" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ c.mood.d }}"></path></svg>
+                          <select value="{{ c.mood.value }}" onChange="{{ c.mood.onChange }}" aria-label="Mood" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px">
+                            <sc-for list="{{ moodOpts }}" as="o" hint-placeholder-count="0"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
+                          </select>
+                        </label>
+                      </div>
+                      <sc-for list="{{ c.gev }}" as="k" hint-placeholder-count="0">
+                        <a href="{{ k.link }}" target="_blank" rel="noopener" title="{{ k.title }}" style="display:block;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--color-neutral-700);font-style:italic;text-decoration:none" style-hover="color:var(--color-accent-700)"><span style="font-style:normal;font-variant-numeric:tabular-nums">{{ k.time }}</span> {{ k.text }}</a>
+                      </sc-for>
+                      <sc-for list="{{ c.chips }}" as="k" hint-placeholder-count="0">
+                        <span draggable="true" onDragStart="{{ k.onDragStart }}" onDragEnd="{{ clearOver }}" title="{{ k.title }}" style="display:block;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;text-decoration:{{ k.deco }};opacity:{{ k.op }}"><span style="color:var(--color-accent-700);font-variant-numeric:tabular-nums">{{ k.time }}</span> {{ k.text }}</span>
+                      </sc-for>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+              <sc-if value="{{ mc.hasMoods }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-1) 0 var(--space-2);border-bottom:1px solid var(--color-divider);font-size:12px">
+                  <span style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700)">Moods this month</span>
+                  <sc-for list="{{ mc.moods }}" as="m" hint-placeholder-count="0">
+                    <span style="display:flex;align-items:center;gap:4px;color:{{ m.color }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.d }}"></path></svg>{{ m.label }}<span style="font-variant-numeric:tabular-nums;color:var(--color-neutral-700)">{{ m.count }}</span></span>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <p style="margin:0;font-size:12px;color:var(--color-neutral-700);text-wrap:pretty">Drag a to-do by its handle onto a day, or set its date and time in the list. Grey italic items come from Google Calendar. Tap the + beside a date to record your mood.</p>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ vGoals }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:var(--space-4);font-family:var(--font-body);color:var(--color-text);min-width:0">
+  <header style="display:flex;flex-direction:column;gap:4px;padding-bottom:var(--space-3);border-bottom:1px solid var(--color-divider)">
+    <span style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-700)">Long term</span>
+    <h2 class="pl-h2" style="font-size:36px;font-weight:400;line-height:1.05;margin:0">Goals &amp; milestones</h2>
+  </header>
+  <label style="display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:8px;min-height:40px;border-bottom:1px solid var(--color-divider);color:var(--color-neutral-600)">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+    <input placeholder="Name a new goal and press Enter" onKeyDown="{{ goals.addGoalKey }}" style="border:0;border-radius:0;outline:none;background:transparent;font-family:var(--font-heading);font-size:20px;color:var(--color-text);padding:4px 0;width:100%;min-width:0">
+  </label>
+  <sc-if value="{{ goals.empty }}" hint-placeholder-val="{{ true }}">
+    <p style="margin:0;font-size:13px;color:var(--color-neutral-700);max-width:52ch;text-wrap:pretty">{{ goals.emptyHint }}</p>
+  </sc-if>
+  <div class="pl-ggrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:var(--space-4)">
+    <sc-for list="{{ goals.list }}" as="g" hint-placeholder-count="0">
+      <article class="card" style="gap:var(--space-3);min-width:0">
+        <div class="pl-ghead" style="display:grid;grid-template-columns:auto minmax(0,1fr) 24px;align-items:center;gap:10px">
+          <span style="font-family:var(--font-heading);font-size:22px;line-height:1;color:var(--color-accent);font-variant-numeric:tabular-nums">{{ g.n }}</span>
+          <textarea class="pl-auto" rows="1" value="{{ g.title }}" onChange="{{ g.onTitle }}" onKeyDown="{{ oneLine }}" placeholder="Goal" aria-label="Goal title" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font-family:var(--font-heading);font-size:21px;font-weight:600;line-height:1.2;color:inherit;margin:0;padding:2px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)"></textarea>
+          <button class="pl-gx" onClick="{{ g.remove }}" aria-label="Delete goal" title="Delete goal and its milestones" style="width:24px;height:24px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-neutral-600)" style-hover="color:var(--color-accent-700);background:var(--color-neutral-200)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px var(--space-2);font-size:12px;color:var(--color-neutral-700)">
+          <input class="pl-pick" type="date" value="{{ g.start }}" onChange="{{ g.onStart }}" onBlur="{{ g.onStartBlur }}" aria-label="Start date" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-text);font-variant-numeric:tabular-nums;padding:2px 0" style-focus="border-bottom-color:var(--color-accent)">
+          <span>to</span>
+          <input class="pl-pick" type="date" value="{{ g.end }}" onChange="{{ g.onEnd }}" onBlur="{{ g.onEndBlur }}" aria-label="End date" style="border:0;border-bottom:1px solid var(--color-divider);border-radius:0;outline:none;background:transparent;font:inherit;font-size:12px;color:var(--color-text);font-variant-numeric:tabular-nums;padding:2px 0" style-focus="border-bottom-color:var(--color-accent)">
+          <span style="margin-left:auto;font-variant-numeric:tabular-nums">{{ g.progress }}</span>
+        </div>
+        <sc-if value="{{ g.hasLinked }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ g.linked }}</span>
+        </sc-if>
+        <div style="display:flex;flex-direction:column;border-top:1px solid var(--color-divider)">
+          <sc-for list="{{ g.ms }}" as="m" hint-placeholder-count="0">
+            <div class="pl-ms" style="display:grid;grid-template-columns:16px minmax(0,1fr) auto 22px;align-items:center;gap:8px;min-height:36px;border-bottom:1px solid var(--color-divider)">
+              <button class="pl-hit" onClick="{{ m.toggle }}" aria-label="Mark milestone done" style="width:16px;height:16px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer">
+                <span style="width:9px;height:9px;transform:rotate(45deg);border:1px solid var(--color-accent-700);background:{{ m.fill }}"></span>
+              </button>
+              <textarea class="pl-in pl-auto" rows="1" value="{{ m.title }}" onChange="{{ m.onTitle }}" onKeyDown="{{ oneLine }}" aria-label="Milestone" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:13px;line-height:1.4;color:inherit;margin:0;padding:4px 0;width:100%;min-width:0;text-decoration:{{ m.deco }};opacity:{{ m.op }}" style-focus="border-bottom-color:var(--color-accent)"></textarea>
+              <input class="pl-pick pl-ms-date" type="date" value="{{ m.date }}" onChange="{{ m.onDate }}" onBlur="{{ m.onDateBlur }}" aria-label="Milestone date" style="border:0;border-radius:0;outline:none;background:transparent;font:inherit;font-size:11px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums;padding:2px 0;max-width:118px">
+              <button class="pl-msx" onClick="{{ m.remove }}" aria-label="Remove milestone" style="width:22px;height:22px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--color-neutral-600)" style-hover="color:var(--color-accent-700);background:var(--color-neutral-200)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+            </div>
+          </sc-for>
+          <label style="display:grid;grid-template-columns:16px minmax(0,1fr);align-items:center;gap:8px;min-height:36px;color:var(--color-neutral-600)">
+            <svg style="justify-self:center" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+            <input class="pl-in" placeholder="Add a milestone" onKeyDown="{{ g.addMsKey }}" style="border:0;border-bottom:1px solid transparent;border-radius:0;outline:none;background:transparent;font:inherit;font-size:13px;color:var(--color-text);padding:4px 0;width:100%;min-width:0" style-focus="border-bottom-color:var(--color-accent)">
+          </label>
+        </div>
+      </article>
+    </sc-for>
+  </div>
+</div>
+    </sc-if>
+    <sc-if value="{{ vTimeline }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:var(--space-4);font-family:var(--font-body);color:var(--color-text);min-width:0">
+  <header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--space-4);padding-bottom:var(--space-3);border-bottom:1px solid var(--color-divider)">
+    <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+      <span style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-700)">{{ tl.kicker }}</span>
+      <h2 class="pl-h2" style="font-size:36px;font-weight:400;line-height:1.05;margin:0;font-variant-numeric:tabular-nums">{{ tl.title }}</h2>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4)">
+      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-neutral-800)"><span style="width:18px;height:8px;border-radius:var(--radius-sm);background:var(--color-accent-300);border:1px solid var(--color-accent)"></span>Done</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-neutral-800)"><span style="width:18px;height:8px;border-radius:var(--radius-sm);background:var(--color-accent-100);border:1px solid var(--color-accent)"></span>Now</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-neutral-800)"><span style="width:18px;height:8px;border-radius:var(--radius-sm);background:var(--color-accent-100);border:1px dashed var(--color-accent-700)"></span>Overdue</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-neutral-800)"><span style="width:18px;height:8px;border-radius:var(--radius-sm);border:1px solid var(--color-neutral-400)"></span>Upcoming</span>
+      <span style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--color-neutral-800)"><span style="width:8px;height:8px;transform:rotate(45deg);border:1px solid var(--color-accent-700)"></span>Milestone</span>
+      <button class="btn btn-ghost" onClick="{{ tl.editGoals }}" style="white-space:nowrap;flex:none">Edit goals</button>
+    </div>
+  </header>
+  <sc-if value="{{ tl.empty }}" hint-placeholder-val="{{ false }}">
+    <p style="margin:0;font-size:14px;color:var(--color-neutral-700);max-width:56ch;text-wrap:pretty">No goals yet. Add a goal and its milestones in the Goals tab; it appears here as a flow of stages.</p>
+  </sc-if>
+  <sc-if value="{{ tl.hasGoals }}" hint-placeholder-val="{{ true }}">
+    <div style="position:relative;height:36px;overflow:hidden;border-bottom:1px solid var(--color-divider)">
+      <sc-for list="{{ tl.months }}" as="m" hint-placeholder-count="3">
+        <span style="position:absolute;top:0;bottom:0;left:{{ m.left }};border-left:1px solid var(--color-divider);padding:3px 0 0 6px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-neutral-700);white-space:nowrap;font-variant-numeric:tabular-nums">{{ m.label }}</span>
+      </sc-for>
+      <span style="position:absolute;bottom:3px;left:{{ tl.todayLeft }};transform:translateX(-50%);padding:0 4px;background:var(--color-bg);font-size:11px;color:var(--color-accent-700);white-space:nowrap;font-variant-numeric:tabular-nums">{{ tl.todayLabel }}</span>
+    </div>
+  </sc-if>
+  <sc-for list="{{ tl.goals }}" as="g" hint-placeholder-count="2">
+    <section style="display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-2) 0 var(--space-6);border-bottom:1px solid var(--color-divider)">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--space-1) var(--space-4)">
+        <div style="display:flex;align-items:baseline;gap:var(--space-3);min-width:0">
+          <span style="font-family:var(--font-heading);font-size:26px;line-height:1;color:var(--color-accent);font-variant-numeric:tabular-nums">{{ g.n }}</span>
+          <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+            <span style="font-family:var(--font-heading);font-size:24px;font-weight:600;line-height:1.15;overflow-wrap:anywhere">{{ g.title }}</span>
+            <span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ g.range }}</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right">
+          <span style="font-size:13px;color:var(--color-accent-800);font-variant-numeric:tabular-nums">{{ g.status }}</span>
+          <span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ g.progress }}</span>
+        </div>
+      </div>
+      <div style="position:relative;height:40px">
+        <sc-for list="{{ tl.months }}" as="m" hint-placeholder-count="3">
+          <span style="position:absolute;top:0;bottom:0;left:{{ m.left }};border-left:1px solid var(--color-divider)"></span>
+        </sc-for>
+        <sc-for list="{{ g.stages }}" as="s" hint-placeholder-count="3">
+          <div title="{{ s.title }}" style="position:absolute;top:16px;height:16px;left:{{ s.left }};width:{{ s.width }};min-width:8px;margin-left:1px;box-sizing:border-box;border-radius:var(--radius-sm);background:{{ s.segBg }};border:{{ s.segBorder }};display:grid;place-items:center;overflow:hidden;font-size:10px;line-height:1;color:{{ s.num }};font-variant-numeric:tabular-nums">{{ s.n }}</div>
+        </sc-for>
+        <sc-for list="{{ g.marks }}" as="d" hint-placeholder-count="0">
+          <span title="{{ d.title }}" style="position:absolute;top:3px;left:{{ d.left }};transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px">
+            <span style="height:10px;font-size:10px;line-height:10px;color:var(--color-accent-800);font-variant-numeric:tabular-nums">{{ d.count }}</span>
+            <span style="width:10px;height:10px;transform:rotate(45deg);border:1px solid var(--color-accent-700);background:{{ d.fill }}"></span>
+          </span>
+        </sc-for>
+        <span title="Today" style="position:absolute;top:0;bottom:0;left:{{ tl.todayLeft }};width:1px;background:var(--color-accent);pointer-events:none"></span>
+      </div>
+      <div class="pl-stages" style="display:flex;align-items:stretch;gap:var(--space-2);overflow-x:auto;padding-bottom:4px">
+        <sc-for list="{{ g.stages }}" as="s" hint-placeholder-count="3">
+          <div class="pl-stage" style="display:flex;align-items:center;gap:var(--space-2);flex:1 1 0;min-width:180px;max-width:360px">
+            <article style="flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;gap:6px;padding:var(--space-3);border:{{ s.border }};border-radius:var(--radius-md);background:{{ s.bg }};box-shadow:{{ s.ring }}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)">
+                <span style="font-family:var(--font-heading);font-size:19px;font-weight:600;line-height:1.1">{{ s.label }}</span>
+                <span class="tag {{ s.tag }}">{{ s.status }}</span>
+              </div>
+              <span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ s.range }}</span>
+              <div style="display:flex;flex-direction:column;border-top:1px solid var(--color-divider)">
+                <sc-for list="{{ s.items }}" as="m" hint-placeholder-count="1">
+                  <div style="display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-bottom:1px solid var(--color-divider)">
+                    <button class="pl-hit" onClick="{{ m.toggle }}" aria-label="Mark milestone done" title="Mark done or not done" style="width:16px;height:18px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer">
+                      <span style="width:9px;height:9px;transform:rotate(45deg);border:1px solid var(--color-accent-700);background:{{ m.fill }}"></span>
+                    </button>
+                    <span style="font-size:13px;line-height:1.4;text-wrap:pretty;text-decoration:{{ m.deco }};opacity:{{ m.op }}">{{ m.title }}</span>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ s.noItems }}" hint-placeholder-val="{{ false }}">
+                  <span style="padding:6px 0;font-size:12px;line-height:1.4;color:var(--color-neutral-700);text-wrap:pretty">{{ s.emptyText }}</span>
+                </sc-if>
+              </div>
+              <span style="margin-top:auto;font-size:12px;color:{{ s.noteColor }};font-variant-numeric:tabular-nums">{{ s.note }}</span>
+            </article>
+            <sc-if value="{{ s.arrow }}" hint-placeholder-val="{{ true }}">
+              <svg class="pl-arrow" aria-hidden="true" style="flex:none;color:var(--color-neutral-500)" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{ g.hasUndated }}" hint-placeholder-val="{{ false }}">
+        <p style="margin:0;font-size:12px;color:var(--color-neutral-700)">{{ g.undatedText }}</p>
+      </sc-if>
+    </section>
+  </sc-for>
+</div>
+    </sc-if>
+    <sc-if value="{{ vReview }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:var(--space-6);min-width:0">
+        <header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--space-4);padding-bottom:var(--space-3);border-bottom:1px solid var(--color-divider)">
+          <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+            <span style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-700);font-variant-numeric:tabular-nums">{{ rw.kicker }}</span>
+            <h2 class="pl-h2" style="font-size:36px;font-weight:400;line-height:1.05;margin:0;font-variant-numeric:tabular-nums">{{ rw.title }}</h2>
+          </div>
+          <div style="display:flex;flex:none;align-items:center;gap:var(--space-1);white-space:nowrap">
+            <button class="btn btn-ghost" onClick="{{ rw.reset }}">This week</button>
+            <button class="btn btn-secondary btn-icon" onClick="{{ rw.prev }}" aria-label="Previous week"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></button>
+            <button class="btn btn-secondary btn-icon" onClick="{{ rw.next }}" aria-label="Next week"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button>
+          </div>
+        </header>
+        <div class="pl-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-3)">
+          <sc-for list="{{ rw.stats }}" as="s" hint-placeholder-count="4">
+            <div style="display:flex;flex-direction:column;gap:4px;padding:var(--space-3);border:1px solid var(--color-divider);border-radius:var(--radius-md)">
+              <span style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-neutral-700)">{{ s.label }}</span>
+              <span style="font-family:var(--font-heading);font-size:28px;line-height:1.05;font-variant-numeric:tabular-nums;color:{{ s.color }}">{{ s.value }}</span>
+              <span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ s.sub }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div class="pl-cols" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-8)">
+          <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:var(--space-6)">
+            <section style="display:flex;flex-direction:column">
+              <h6 style="margin:0;padding-bottom:var(--space-1);border-bottom:1px solid var(--color-divider);color:var(--color-neutral-800)">Moods</h6>
+              <sc-for list="{{ rw.moods }}" as="m" hint-placeholder-count="7">
+                <div style="display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:center;min-height:34px;border-bottom:1px solid var(--color-divider);font-size:13px">
+                  <span style="color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ m.day }}</span>
+                  <span style="display:flex;align-items:center;gap:6px;color:{{ m.color }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.d }}"></path></svg>{{ m.label }}</span>
+                </div>
+              </sc-for>
+            </section>
+            <section style="display:flex;flex-direction:column">
+              <h6 style="margin:0;padding-bottom:var(--space-1);border-bottom:1px solid var(--color-divider);color:var(--color-neutral-800)">Goals and deadlines</h6>
+              <sc-for list="{{ rw.dl }}" as="x" hint-placeholder-count="3">
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--color-divider);font-size:13px">
+                  <span style="min-width:0"><span style="color:var(--color-neutral-700)">{{ x.goal }} · </span>{{ x.title }}</span>
+                  <span style="font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;color:{{ x.color }}">{{ x.when }}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{ rw.noDl }}" hint-placeholder-val="{{ false }}">
+                <p style="margin:var(--space-2) 0 0;font-size:12px;color:var(--color-neutral-700)">No open milestones. Add some in the Goals tab.</p>
+              </sc-if>
+            </section>
+            <section style="display:flex;flex-direction:column">
+              <h6 style="margin:0;padding-bottom:var(--space-1);border-bottom:1px solid var(--color-divider);color:var(--color-neutral-800)">Time on goals</h6>
+              <sc-for list="{{ rw.gl }}" as="x" hint-placeholder-count="0">
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--color-divider);font-size:13px">
+                  <span style="min-width:0;overflow-wrap:anywhere">{{ x.goal }}</span>
+                  <span style="font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--color-neutral-700)">{{ x.sum }}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{ rw.noGl }}" hint-placeholder-val="{{ false }}">
+                <p style="margin:var(--space-2) 0 0;font-size:12px;color:var(--color-neutral-700);text-wrap:pretty">No to-do this week is linked to a goal. Open “More” on a to-do and pick its goal to see where the week went.</p>
+              </sc-if>
+            </section>
+            <section style="display:flex;flex-direction:column">
+              <h6 style="margin:0;padding-bottom:var(--space-1);border-bottom:1px solid var(--color-divider);color:var(--color-neutral-800)">Still open this week</h6>
+              <sc-for list="{{ rw.open }}" as="t" hint-placeholder-count="0">
+                <div style="display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--color-divider);font-size:13px">
+                  <span style="font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums">{{ t.when }}</span><span>{{ t.text }}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{ rw.allDone }}" hint-placeholder-val="{{ false }}">
+                <p style="margin:var(--space-2) 0 0;font-size:12px;color:var(--color-neutral-700)">Nothing left open.</p>
+              </sc-if>
+            </section>
+          </div>
+          <section style="flex:1.4 1 340px;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding-bottom:var(--space-1);border-bottom:1px solid var(--color-text)">
+              <span style="font-family:var(--font-heading);font-size:21px;line-height:1.2">Claude’s review</span>
+              <button class="btn btn-primary" onClick="{{ rw.run }}" disabled="{{ rw.busy }}" style="white-space:nowrap;flex:none">{{ rw.btn }}</button>
+            </div>
+            <span style="font-size:12px;color:var(--color-neutral-700)">{{ rw.meta }}</span>
+            <label style="display:flex;align-items:center;gap:8px;min-height:28px;font-size:12px;color:var(--color-neutral-700);cursor:pointer">
+              <input type="checkbox" checked="{{ rw.useJournal }}" onChange="{{ rw.onUseJournal }}" disabled="{{ rw.journalLocked }}" style="flex:none;width:15px;height:15px;margin:0;accent-color:var(--color-accent)">
+              <span>{{ rw.journalNote }}</span>
+            </label>
+            <sc-if value="{{ rw.hasError }}" hint-placeholder-val="{{ false }}">
+              <p style="margin:0;font-size:13px;color:var(--color-accent-800)">{{ rw.error }}</p>
+            </sc-if>
+            <div style="white-space:pre-wrap;font-size:15px;line-height:1.6;color:var(--color-text);text-wrap:pretty">{{ rw.text }}</div>
+          </section>
+        </div>
+      </div>
+    </sc-if>
+  </main>
+  <sc-if value="{{ toast.show }}" hint-placeholder-val="{{ false }}">
+    <div class="pl-toast" role="status" style="position:fixed;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:var(--space-3);max-width:min(92vw, 480px);padding:10px 14px;border-radius:var(--radius-md);background:var(--color-neutral-900);color:var(--color-neutral-100);box-shadow:var(--shadow-lg);font-size:13px;line-height:1.35">
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ toast.label }}</span>
+      <sc-if value="{{ toast.can }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ toast.undo }}" style="flex:none;min-height:28px;padding:0 6px;border:0;border-radius:var(--radius-sm);background:transparent;font-family:var(--font-heading);font-size:15px;font-weight:600;color:var(--color-accent-300);cursor:pointer" style-hover="background:color-mix(in srgb, var(--color-neutral-100) 12%, transparent)">Undo</button>
+      </sc-if>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  Ms = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  D = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  self = Math.random().toString(36).slice(2, 9);
+  calRef = React.createRef();
+  state = (() => { const t = this.iso(new Date()); return { data: this.load(), view: this.savedView(), day: t, week: t, month: t, rweek: t, over: null, exp: {}, q: null, toast: null, nudgeOff: '', jl: { unlocked: false, dlg: null, err: '', busy: false }, rvw: { busy: false, error: '' }, sched: {}, cal: { events: [], synced: null, checked: null, busy: false, error: '' }, narrow: this.isNarrow() }; })();
+
+  /* phone layout: true while the planner itself is 640px wide or less (same breakpoint as the stylesheet) */
+  isNarrow() { try { return !!window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } }
+
+  /* ── app behaviour: reopen on the tab you left, keyboard shortcuts on a computer, swipes on a phone ── */
+  VIEWS = ['day', 'week', 'month', 'goals', 'timeline', 'review'];
+  savedView() { try { const v = localStorage.getItem('classical-planner-view'); return ['day', 'week', 'month', 'goals', 'timeline', 'review'].indexOf(v) >= 0 ? v : 'day'; } catch (e) { return 'day'; } }
+  setView(k) { this.setState({ view: k, q: null }); try { localStorage.setItem('classical-planner-view', k); } catch (e) {} const m = document.querySelector('.pl-main'); if (m) m.scrollTop = 0; }
+  /* n = -1 / 1: previous / next day, week or month of the open tab; 0: back to today */
+  stepView(n) {
+    const v = this.state.view, today = this.iso(new Date());
+    if (v === 'review') this.setState({ rweek: n ? this.add(this.sow(this.state.rweek), 7 * n) : today });
+    else if (v === 'day' || v === 'week' || v === 'month') this.setState({ [v]: n ? this.period(v, today).step(n) : today });
+  }
+  typing(el) { const t = el && el.tagName; return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || !!(el && el.isContentEditable); }
+  bindApp() {
+    this.onKey = e => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (this.typing(e.target)) { if (e.key === 'Escape') { if (e.target.hasAttribute && e.target.hasAttribute('data-search')) this.closeSearch(); else e.target.blur(); } return; }
+      const k = e.key;
+      if (k >= '1' && k <= '6') { e.preventDefault(); this.setView(this.VIEWS[+k - 1]); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); this.stepView(k === 'ArrowRight' ? 1 : -1); }
+      else if (k === 't' || k === 'T') this.stepView(0);
+      else if (k === 'n' || k === 'N') { const i = document.querySelector('[data-new-todo]'); if (i) { e.preventDefault(); i.focus(); } }
+      else if (k === '/') { e.preventDefault(); this.openSearch(); }
+      else if (k === 'Escape' && this.state.q !== null) this.closeSearch();
+    };
+    window.addEventListener('keydown', this.onKey);
+    /* a quick, mostly horizontal swipe moves to the next or previous day, week or month; never from a text box, a draggable chip or something that scrolls sideways */
+    const sideways = el => { for (let x = el; x && x !== document.body; x = x.parentElement) { if (x.draggable || this.typing(x)) return true; if (x.scrollWidth > x.clientWidth + 4) { const o = getComputedStyle(x).overflowX; if (o === 'auto' || o === 'scroll') return true; } } return false; };
+    this.onTs = e => { const t = e.touches && e.touches.length === 1 ? e.touches[0] : null; this.sw = t && !sideways(e.target) ? { x: t.clientX, y: t.clientY, at: Date.now() } : null; };
+    this.onTe = e => {
+      const s = this.sw, t = e.changedTouches && e.changedTouches[0]; this.sw = null;
+      if (!s || !t) return;
+      const dx = t.clientX - s.x, dy = t.clientY - s.y;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > 2.5 * Math.abs(dy) && Date.now() - s.at < 700) this.stepView(dx < 0 ? 1 : -1);
+    };
+    window.addEventListener('touchstart', this.onTs, { passive: true });
+    window.addEventListener('touchend', this.onTe, { passive: true });
+  }
+  unbindApp() { window.removeEventListener('keydown', this.onKey); window.removeEventListener('touchstart', this.onTs); window.removeEventListener('touchend', this.onTe); }
+
+  componentDidMount() {
+    this.bindApp();
+    this.onRz = () => this.fit();
+    window.addEventListener('resize', this.onRz);
+    this.fit();
+    try {
+      this.mq = window.matchMedia('(max-width: 640px)');
+      this.onMq = () => { const n = !!this.mq.matches; if (n !== this.state.narrow) this.setState({ narrow: n }); };
+      if (this.mq.addEventListener) this.mq.addEventListener('change', this.onMq); else if (this.mq.addListener) this.mq.addListener(this.onMq);
+      this.onMq();
+    } catch (e) {}
+    this.onSync = e => { if (e.detail !== this.self) { this.cur = null; this.setState({ data: this.load() }); } };
+    window.addEventListener('planner-sync', this.onSync);
+    this.lastDay = this.iso(new Date());
+    this.dayTimer = setInterval(() => {
+      const t = this.iso(new Date()), was = this.lastDay, late = new Date().getHours() >= 20;
+      /* the evening mood question and the calendar's now-line follow the clock */
+      if (late !== this.lastLate || this.state.view === 'week') { this.lastLate = late; this.forceUpdate(); }
+      if (t === was) return;
+      this.lastDay = t;
+      const s = this.state, up = {};
+      if (s.day === was) up.day = t;
+      if (this.sow(s.week) === this.sow(was)) up.week = t;
+      if (s.month.slice(0, 7) === was.slice(0, 7)) up.month = t;
+      this.setState(up);
+      this.carryForward();
+    }, 300000);
+    /* load the synced list first, then carry late items forward, then allow saving: a stale device must not overwrite the newer list in the project */
+    this.loadSync().finally(() => { this.ready = true; this.carryForward(); });
+  }
+  /* a date box that shows what is being typed but saves only a real date (typing 2026 passes through 0002, 0020, 0202) */
+  dateField(k, cur, commit) {
+    const P = this.pend || (this.pend = {});
+    return {
+      value: Object.prototype.hasOwnProperty.call(P, k) ? P[k] : (cur || ''),
+      onChange: e => { const v = e.target.value; if (v === '' || this.okDate(v)) { delete P[k]; commit(v); } else P[k] = v; this.forceUpdate(); },
+      onBlur: () => { if (Object.prototype.hasOwnProperty.call(P, k)) { delete P[k]; this.forceUpdate(); } }
+    };
+  }
+  okDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '1900-01-01' && v <= '2999-12-31'; }
+  normalize(d) {
+    const t = this.iso(new Date()), todos = d.todos || [];
+    d.todos = todos.filter(x => {
+      if (!x || !x.id) return false;
+      if (x.date && !this.okDate(x.date)) {
+        /* half-typed year (e.g. 0002-11-29) hid the item; drop it if a proper copy exists, otherwise unschedule it */
+        if (todos.some(y => y !== x && y.text === x.text && this.okDate(y.date))) return false;
+        x.date = ''; x.key = x.scope === 'week' ? this.sow(t) : x.scope === 'month' ? t.slice(0, 7) : t; delete x.from;
+      }
+      if (!x.scope) { x.scope = 'day'; x.key = t; }
+      if (x.scope === 'day' && !x.date) x.date = x.key;
+      return true;
+    });
+    d.milestones = (d.milestones || []).map(m => (m.date && !this.okDate(m.date) ? Object.assign({}, m, { date: '' }) : m));
+    return d;
+  }
+  carryForward() {
+    if (this.props.carryForward === false) return;
+    const today = this.iso(new Date()), wk = this.sow(today), mo = today.slice(0, 7);
+    const late = t => !t.done && ((t.date && t.date > '1900' && t.date < today) || (!t.date && t.scope === 'week' && t.key < wk) || (!t.date && t.scope === 'month' && t.key < mo));
+    if (!(this.cur || this.state.data).todos.some(late)) return;
+    this.mut(d => d.todos.forEach(t => {
+      if (!late(t)) return;
+      if (t.date) { t.from = t.from || t.date; t.date = today; t.key = this.keyFor(t.scope, today); }
+      else t.key = t.scope === 'week' ? wk : mo;
+    }));
+  }
+  componentDidUpdate(pp, ps) {
+    this.fit();
+    if (!ps) return; /* the runtime sometimes calls this without the previous state */
+    if (this.state.view === 'week' && !this.state.narrow && (ps.view !== 'week' || ps.week !== this.state.week || ps.narrow)) this.scrollCal();
+  }
+  componentWillUnmount() {
+    window.removeEventListener('planner-sync', this.onSync); clearInterval(this.dayTimer); this.unbindApp();
+    window.removeEventListener('resize', this.onRz); clearTimeout(this.toastT);
+    try { if (this.mq && this.onMq) { if (this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMq); else if (this.mq.removeListener) this.mq.removeListener(this.onMq); } } catch (e) {}
+  }
+  scrollCal(tries = 0) {
+    setTimeout(() => {
+      const row = document.querySelector('[data-h="7"]');
+      let el = row && row.parentElement;
+      while (el && getComputedStyle(el).overflowY !== 'auto') el = el.parentElement;
+      if (!row || !el || el.scrollHeight <= el.clientHeight) { if (tries < 10) this.scrollCal(tries + 1); return; }
+      el.scrollTop = row.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+    }, 60);
+  }
+
+  async loadSync() {
+    this.setState(s => ({ cal: Object.assign({}, s.cal, { busy: true }) }));
+    let next;
+    try {
+      /* the newest of: the list Claude saved at the last sync, and the list the planner itself saved into the project from any device */
+      const get = async name => { try { const r = await fetch(name + '?ts=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+      const got = (await Promise.all([get('planner-data.json'), this.readState()])).filter(j => j && j.data && j.savedAt);
+      const pj = got.sort((x, y) => (x.savedAt < y.savedAt ? 1 : -1))[0] || null;
+      if (pj) {
+        if (!this.remoteAt || pj.savedAt > this.remoteAt) this.remoteAt = pj.savedAt;
+        const localAt = (this.cur || this.state.data).updatedAt || '';
+        if (pj.savedAt > localAt) {
+          const d = this.normalize(Object.assign(this.blank(), JSON.parse(JSON.stringify(pj.data))));
+          d.updatedAt = pj.savedAt;
+          this.cur = d;
+          this.setState({ data: d });
+          try { localStorage.setItem('classical-planner-v1', JSON.stringify(d)); } catch (e) {}
+          this.listNote = 'List copied from your last sync';
+          if (this.ready) setTimeout(() => this.carryForward(), 0);
+          this.jAfterLoad();
+        } else if (localAt > pj.savedAt) this.listNote = 'This device has newer changes';
+        else this.listNote = 'List up to date';
+      }
+    } catch (e) {}
+    try {
+      const r = await fetch('gcal-events.json?ts=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error(String(r.status));
+      const j = await r.json(), mine = new Set(Object.values(j.pushed || {}).map(p => p && p.eventId));
+      next = { events: (j.events || []).filter(e => !mine.has(e.id)), synced: j.synced || null, error: '' };
+    } catch (e) { next = { error: 'Could not load the sync (' + e.message + ').' }; }
+    try {
+      const r = await fetch('weekly-reviews.json?ts=' + Date.now(), { cache: 'no-store' });
+      const j = r.ok ? await r.json() : null;
+      if (j && j.reviews && typeof j.reviews === 'object') this.setState({ sched: j.reviews });
+    } catch (e) {}
+    setTimeout(() => this.setState(s => ({ cal: Object.assign({}, s.cal, next, { busy: false, checked: new Date() }) })), 400);
+  }
+
+  MOODS = [
+    { k: 'happy', l: 'Happy', pos: true, d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01' },
+    { k: 'calm', l: 'Calm', pos: true, d: 'M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10ZM2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12' },
+    { k: 'productive', l: 'Productive', pos: true, d: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z' },
+    { k: 'grateful', l: 'Grateful', pos: true, d: 'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z' },
+    { k: 'tired', l: 'Tired', pos: false, d: 'M4 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM22 11v2M6 11v2' },
+    { k: 'stressed', l: 'Stressed', pos: false, d: 'M22 12h-4l-3 9L9 3l-3 9H2' },
+    { k: 'anxious', l: 'Anxious', pos: false, d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M8 15h8M9 9h.01M15 9h.01' },
+    { k: 'sad', l: 'Sad', pos: false, d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M16 16s-1.5-2-4-2-4 2-4 2M9 9h.01M15 9h.01' },
+    { k: 'depressed', l: 'Depressed', pos: false, d: 'M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242M16 14v6M8 14v6M12 16v6' },
+    { k: 'angry', l: 'Angry', pos: false, d: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z' }
+  ];
+  moodOf(data, date) { const k = (data.mood || {})[date]; return this.MOODS.find(m => m.k === k); }
+  moodInk(m) { return m.pos ? 'var(--color-accent-700)' : 'var(--color-neutral-800)'; }
+  setMood(date, k) { this.mut(d => { d.mood = d.mood || {}; if (k) d.mood[date] = k; else delete d.mood[date]; }); }
+  moodCell(data, date) {
+    const m = this.moodOf(data, date);
+    return {
+      d: m ? m.d : 'M12 5v14M5 12h14', label: m ? m.l : 'Mood', short: m ? m.l : '',
+      color: m ? this.moodInk(m) : 'var(--color-neutral-600)', op: m ? 1 : 0.55, value: m ? m.k : '',
+      title: m ? 'Mood on ' + this.fmt(date) + ': ' + m.l : 'Set your mood for ' + this.fmt(date),
+      onChange: e => this.setMood(date, e.target.value)
+    };
+  }
+  moodSum(data, a, b) {
+    const n = {}, md = data.mood || {};
+    Object.keys(md).forEach(k => { if (k >= a && k <= b) n[md[k]] = (n[md[k]] || 0) + 1; });
+    const moods = this.MOODS.filter(m => n[m.k]).map(m => ({ d: m.d, label: m.l, count: String(n[m.k]), color: this.moodInk(m) }));
+    return { moods, hasMoods: moods.length > 0 };
+  }
+
+  reviewVM(data, scope) {
+    const wk = scope === 'week', key = (wk ? 'w:' + this.sow(this.state.week) : 'm:' + this.state.month.slice(0, 7));
+    const list = ((data.routines || {})[scope]) || [], ticked = new Set(((data.routineDone || {})[key]) || []);
+    const fix = d => { d.routines = Object.assign({ week: [], month: [] }, d.routines); d.routineDone = d.routineDone || {}; };
+    const items = list.map(r => {
+      const id = r.id, on = ticked.has(id);
+      const rm = quiet => {
+        const L = ((this.cur || this.state.data).routines || {})[scope] || [], i = L.findIndex(x => x.id === id), item = i >= 0 ? Object.assign({}, L[i]) : null;
+        this.mut(d => { fix(d); d.routines[scope] = d.routines[scope].filter(x => x.id !== id); });
+        if (item && quiet !== true) this.say('Removed “' + this.clip(item.text || 'item', 40) + '”', d => { fix(d); if (!this.find(d.routines[scope], id)) d.routines[scope].splice(Math.min(i, d.routines[scope].length), 0, item); });
+      };
+      return {
+        text: r.text, done: on, aria: on ? 'Mark not done' : 'Mark done', tick: on ? 1 : 0,
+        box: on ? 'var(--color-accent)' : 'var(--color-neutral-600)', color: on ? 'var(--color-neutral-700)' : 'var(--color-text)', deco: on ? 'line-through' : 'none',
+        toggle: () => this.mut(d => { fix(d); const s = new Set(d.routineDone[key] || []); if (s.has(id)) s.delete(id); else s.add(id); if (s.size) d.routineDone[key] = Array.from(s); else delete d.routineDone[key]; }),
+        onText: e => { const v = e.target.value; this.mut(d => { fix(d); const x = this.find(d.routines[scope], id); if (x) x.text = v; }); },
+        onBlur: e => { if (!e.target.value.trim()) rm(true); },
+        remove: () => rm()
+      };
+    });
+    const n = items.filter(i => i.done).length;
+    return {
+      show: true, items, empty: !items.length,
+      title: wk ? 'Weekly review' : 'Monthly review', sub: wk ? 'repeats every week' : 'repeats every month',
+      count: !items.length ? '' : n === items.length ? 'All done' : n + ' of ' + items.length + ' done',
+      addPh: wk ? 'Add a weekly review item' : 'Add a monthly review item',
+      hint: 'Items here come back unticked at the start of each ' + (wk ? 'week' : 'month') + '. They have no date or time and are not sent to Google Calendar.',
+      addKey: this.enter(v => this.mut(d => { fix(d); d.routines[scope].push({ id: this.uid(), text: v }); }))
+    };
+  }
+
+  blank() { return { schema: 2, todos: [], journal: {}, mood: {}, routines: { week: [], month: [] }, routineDone: {}, goals: [], milestones: [], settings: {} }; }
+  load() {
+    try {
+      const d = JSON.parse(localStorage.getItem('classical-planner-v1') || 'null');
+      if (d) return this.normalize(Object.assign(this.blank(), d));
+    } catch (e) {}
+    return this.blank();
+  }
+  mut(fn) {
+    const d = JSON.parse(JSON.stringify(this.cur || this.state.data));
+    fn(d);
+    d.schema = 2;
+    d.updatedAt = new Date().toISOString();
+    this.cur = d;
+    this.setState({ data: d });
+    try { localStorage.setItem('classical-planner-v1', JSON.stringify(d)); } catch (e) {}
+    window.dispatchEvent(new CustomEvent('planner-sync', { detail: this.self }));
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveState(), 3000);
+  }
+  /* Every read and write of planner.state.json goes through one queue. The editor accepts a write only from a page that has seen the
+   * file's latest version; a read and a write racing each other (the Sync button did both at once) left the page with an old mark,
+   * the editor refused the next write and reloaded the page ("Couldn't save your latest changes"). */
+  exclusive(fn) { const run = this.fileQ = (this.fileQ || Promise.resolve()).then(fn, fn); return run.catch(() => null); }
+  readState() {
+    return this.exclusive(async () => {
+      try { const r = await fetch('planner.state.json', { cache: 'no-store' }); if (!r.ok) return null; const t = await r.text(); this.lastSaved = t; return JSON.parse(t); } catch (e) { return null; }
+    });
+  }
+  saveState() {
+    clearTimeout(this.saveTimer);
+    const om = window.omelette;
+    if (!om || typeof om.writeFile !== 'function') return Promise.resolve();
+    if (!this.ready) { this.saveTimer = setTimeout(() => this.saveState(), 3000); return Promise.resolve(); }
+    return this.exclusive(async () => {
+      /* a fresh read first: it gives the editor's current mark and shows whether another device saved something newer */
+      let remote = null;
+      try { const r = await fetch('planner.state.json', { cache: 'no-store' }); if (r.ok) { const t = await r.text(); this.lastSaved = t; remote = JSON.parse(t); } } catch (e) {}
+      const d = this.cur || this.state.data, at = d.updatedAt || '';
+      if (remote && remote.savedAt && remote.savedAt > at) { this.remoteAt = remote.savedAt; setTimeout(() => this.loadSync(), 0); return; }
+      const text = JSON.stringify({ savedAt: at || new Date().toISOString(), data: d });
+      if (text === this.lastSaved) return;
+      try { await om.writeFile('planner.state.json', text); this.lastSaved = text; this.remoteAt = at || this.remoteAt; }
+      catch (e) { console.warn('planner: could not save list to project', e); }
+    });
+  }
+
+  uid() { return Math.random().toString(36).slice(2, 10); }
+  pad(n) { return String(n).padStart(2, '0'); }
+  iso(d) { return d.getFullYear() + '-' + this.pad(d.getMonth() + 1) + '-' + this.pad(d.getDate()); }
+  parse(s) { const p = String(s).split('-').map(Number); return new Date(p[0], (p[1] || 1) - 1, p[2] || 1); }
+  add(s, n) { const d = this.parse(s); d.setDate(d.getDate() + n); return this.iso(d); }
+  addMonths(s, n) {
+    const d = this.parse(s), day = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + n);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return this.iso(d);
+  }
+  ws() { return this.props.weekStart === 'Sunday' ? 0 : 1; }
+  sow(s) { const d = this.parse(s); d.setDate(d.getDate() - (d.getDay() - this.ws() + 7) % 7); return this.iso(d); }
+  weekNo(s) {
+    const d = this.parse(s); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+    const w1 = new Date(d.getFullYear(), 0, 4);
+    return 1 + Math.round(((d - w1) / 864e5 - 3 + (w1.getDay() + 6) % 7) / 7);
+  }
+  fmt(s) { const d = this.parse(s); return d.getDate() + ' ' + this.Ms[d.getMonth()]; }
+  fmtY(s) { return this.fmt(s) + ' ' + this.parse(s).getFullYear(); }
+  find(list, id) { return list.find(x => x.id === id); }
+  enter(fn) { return e => { if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return; const v = e.target.value.trim(); if (!v) return; e.preventDefault(); e.target.value = ''; fn(v); }; }
+  keyFor(scope, s) { return scope === 'day' ? s : scope === 'week' ? this.sow(s) : s.slice(0, 7); }
+
+  hours() {
+    const h0 = Math.max(0, Math.min(23, this.props.dayStart ?? 0)), h1 = Math.max(h0, Math.min(23, this.props.dayEnd ?? 23));
+    const out = [];
+    for (let h = h0; h <= h1; h++) out.push(h);
+    return out;
+  }
+  timeOpts() {
+    const o = [{ v: '', l: 'Time' }];
+    this.hours().forEach(h => { o.push({ v: this.pad(h) + ':00', l: this.pad(h) + ':00' }); o.push({ v: this.pad(h) + ':30', l: this.pad(h) + ':30' }); });
+    return o;
+  }
+  dragStart(id) { return e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; }; }
+  drop(e, date, time) {
+    e.preventDefault();
+    const id = e.dataTransfer.getData('text/plain');
+    this.setState({ over: null });
+    if (!id) return;
+    this.mut(d => {
+      const x = this.find(d.todos, id);
+      if (!x) return;
+      x.date = date;
+      if (time !== undefined) x.time = time;
+      x.key = this.keyFor(x.scope, date);
+    });
+  }
+  target(k, date, time) {
+    return {
+      bg: this.state.over === k ? 'var(--color-accent-100)' : 'transparent',
+      onOver: e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (this.state.over !== k) this.setState({ over: k }); },
+      onDrop: e => this.drop(e, date, time)
+    };
+  }
+  chip(t) {
+    return {
+      text: t.text || 'Untitled', time: t.time || '', title: (t.time ? t.time + ' · ' : '') + (t.text || ''),
+      deco: t.done ? 'line-through' : 'none', op: t.done ? 0.5 : 1, onDragStart: this.dragStart(t.id)
+    };
+  }
+  byTime(a, b) { return (a.time || '99') < (b.time || '99') ? -1 : 1; }
+  gCell(list) { return list.map(e => ({ text: e.text, time: e.time, title: e.title || e.text, link: e.link || '' })); }
+
+  /* ── durations, clashes, repeats ── */
+  DURS = [15, 30, 45, 60, 90, 120, 180, 240];
+  HOUR = 44; /* height of one hour in the week calendar, px */
+  durLabel(m) { const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r : '') : r + ' min'; }
+  durOf(t) { const n = parseInt(t.dur, 10); return n > 0 ? n : 30; }
+  mins(hhmm) { const p = String(hhmm || '').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); }
+  hhmm(m) { return this.pad(Math.floor(m / 60) % 24) + ':' + this.pad(m % 60); }
+  clip(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  /* when a Google event ends: the "end" field newer syncs write, else the "· 08:30–11:00" tail of its title, else one hour */
+  evEnd(e) { const s = this.mins(e.time); if (e.end) { const x = this.mins(e.end); if (x > s) return x; } const m = /[–-](\d{2}:\d{2})\s*$/.exec(e.title || ''), y = m ? this.mins(m[1]) : s + 60; return y > s ? y : s + 60; }
+  /* id → names of whatever overlaps an open, timed to-do on its day: other open to-dos and Google events */
+  clashMap(data, a, b) {
+    const by = {}, out = {};
+    data.todos.forEach(t => { if (!t.done && t.date && t.time && t.date >= a && t.date <= b) (by[t.date] = by[t.date] || []).push({ id: t.id, name: t.text || 'Untitled', s: this.mins(t.time), e: this.mins(t.time) + this.durOf(t) }); });
+    this.state.cal.events.forEach(e => { if (e.time && by[e.date]) by[e.date].push({ id: null, name: e.text, s: this.mins(e.time), e: this.evEnd(e) }); });
+    Object.keys(by).forEach(d => { const L = by[d]; L.forEach(x => { if (!x.id) return; L.forEach(y => { if (y !== x && x.s < y.e && y.s < x.e) (out[x.id] = out[x.id] || []).push(y.name); }); }); });
+    return out;
+  }
+  /* the next date of a repeating to-do: after today and after its own date, on the rhythm of the day it was first planned for */
+  nextOccur(x, today) {
+    const base = x.from || x.date;
+    if (!base || !x.repeat) return '';
+    let d = base;
+    for (let k = 1; k < 800; k++) {
+      d = x.repeat === 'monthly' ? this.addMonths(base, k) : this.add(d, x.repeat === 'weekly' ? 7 : 1);
+      if (x.repeat === 'weekdays') { const w = this.parse(d).getDay(); if (w === 0 || w === 6) continue; }
+      if (d > today && d > (x.date || '')) return d;
+    }
+    return '';
+  }
+  /* ticking a repeating to-do creates its next occurrence; unticking takes that one back */
+  toggleTodo(id) {
+    const today = this.iso(new Date());
+    let made = '';
+    this.mut(d => {
+      const x = this.find(d.todos, id);
+      if (!x) return;
+      x.done = !x.done;
+      if (x.done) {
+        x.doneAt = new Date().toISOString();
+        if (x.repeat && !(x.next && this.find(d.todos, x.next))) {
+          const nd = this.nextOccur(x, today);
+          if (nd) {
+            const n = { id: this.uid(), scope: x.scope, key: this.keyFor(x.scope, nd), text: x.text, done: false, date: nd, time: x.time || '', repeat: x.repeat };
+            if (x.dur) n.dur = x.dur;
+            if (x.goalId) n.goalId = x.goalId;
+            if (x.steps && x.steps.length) n.steps = x.steps.map(st => ({ id: this.uid(), text: st.text, done: false }));
+            d.todos.push(n); x.next = n.id; made = nd;
+          }
+        }
+      } else {
+        delete x.doneAt;
+        if (x.next) { const n = this.find(d.todos, x.next); if (n && !n.done) d.todos = d.todos.filter(y => y.id !== x.next); delete x.next; }
+      }
+    });
+    if (made) this.say('Done. Next one: ' + this.D[this.parse(made).getDay()] + ' ' + this.fmt(made));
+  }
+
+  /* ── undo bar: a short message at the bottom, with Undo when the action can be taken back ── */
+  say(label, restore) {
+    clearTimeout(this.toastT);
+    this.undoFn = restore || null;
+    this.setState({ toast: { label, can: !!restore } });
+    this.toastT = setTimeout(() => { this.undoFn = null; this.setState({ toast: null }); }, restore ? 7000 : 4000);
+  }
+  undo() { const f = this.undoFn; clearTimeout(this.toastT); this.undoFn = null; this.setState({ toast: null }); if (f) this.mut(f); }
+  removeTodo(id, quiet) {
+    const cur = this.cur || this.state.data, i = cur.todos.findIndex(x => x.id === id);
+    if (i < 0) return;
+    const item = JSON.parse(JSON.stringify(cur.todos[i]));
+    this.mut(d => { d.todos = d.todos.filter(x => x.id !== id); });
+    if (!quiet) this.say('Deleted “' + this.clip(item.text || 'Untitled', 40) + '”', d => { if (!this.find(d.todos, id)) d.todos.splice(Math.min(i, d.todos.length), 0, item); });
+  }
+
+  /* to-do, goal and milestone names wrap: browsers with field-sizing grow the box themselves, the rest are measured here */
+  fit() {
+    try { if (window.CSS && CSS.supports && CSS.supports('field-sizing', 'content')) return; } catch (e) {}
+    cancelAnimationFrame(this.fitRaf);
+    this.fitRaf = requestAnimationFrame(() => { document.querySelectorAll('textarea.pl-auto').forEach(el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }); });
+  }
+
+  /* ── search: to-dos and their steps, goals, milestones, calendar events and (when readable) the journal ── */
+  openSearch() { if (this.state.q === null) this.setState({ q: '' }); setTimeout(() => { const i = document.querySelector('[data-search]'); if (i) i.focus(); }, 40); }
+  closeSearch() { this.setState({ q: null }); }
+  searchVM(data, today) {
+    const q = this.state.q, on = q !== null, s = (q || '').trim().toLowerCase();
+    const vm = { on, q: q || '', hits: [], note: '', toggle: () => (on ? this.closeSearch() : this.openSearch()), close: () => this.closeSearch(), onQ: e => this.setState({ q: e.target.value }) };
+    if (!on) return vm;
+    if (s.length < 2) { vm.note = 'Type at least two letters. Press Esc to close.'; return vm; }
+    const has = x => String(x || '').toLowerCase().indexOf(s) >= 0, plain = { deco: 'none', color: 'var(--color-text)' };
+    const day = d => this.D[this.parse(d).getDay()].slice(0, 3) + ' ' + this.fmtY(d);
+    const goDay = d => () => { this.setState({ day: d }); this.setView('day'); }, goTab = k => () => this.setView(k);
+    const T = [], G = [];
+    data.todos.forEach(t => {
+      const st = (t.steps || []).filter(x => has(x.text)), inName = has(t.text);
+      if (!inName && !st.length) return;
+      const go = t.date ? goDay(t.date) : t.scope === 'month' ? (() => { this.setState({ month: this.okDate(t.key + '-01') ? t.key + '-01' : today }); this.setView('month'); }) : (() => { this.setState({ week: this.okDate(t.key) ? t.key : today }); this.setView('week'); });
+      T.push({ sort: t.date || '0000', kind: t.done ? 'Done' : 'To-do', text: (t.text || 'Untitled') + (!inName ? ' — step: ' + st[0].text : ''), when: t.date ? day(t.date) + (t.time ? ' · ' + t.time : '') : 'No day', deco: t.done ? 'line-through' : 'none', color: t.done ? 'var(--color-neutral-700)' : 'var(--color-text)', go });
+    });
+    this.state.cal.events.forEach(e => { if (has(e.text)) T.push(Object.assign({ sort: e.date, kind: 'Calendar', text: e.text, when: day(e.date) + (e.time ? ' · ' + e.time : ''), go: goDay(e.date) }, plain)); });
+    const J = this.journalMap(data);
+    Object.keys(J).forEach(d => {
+      const txt = String(J[d] || ''), i = txt.toLowerCase().indexOf(s);
+      if (i < 0) return;
+      const a = Math.max(0, i - 40), b = Math.min(txt.length, i + s.length + 70);
+      T.push(Object.assign({ sort: d, kind: 'Journal', text: (a ? '…' : '') + txt.slice(a, b).replace(/\s+/g, ' ') + (b < txt.length ? '…' : ''), when: day(d), go: goDay(d) }, plain));
+    });
+    T.sort((x, y) => (x.sort < y.sort ? 1 : x.sort > y.sort ? -1 : 0));
+    data.goals.forEach(g => { if (has(g.title)) G.push(Object.assign({ kind: 'Goal', text: g.title || 'Untitled goal', when: g.end ? 'until ' + this.fmtY(g.end) : '', go: goTab('goals') }, plain)); });
+    data.milestones.forEach(m => { if (has(m.title)) { const g = this.find(data.goals, m.goalId); G.push({ kind: 'Milestone', text: (m.title || 'Milestone') + (g ? ' — ' + (g.title || 'Untitled goal') : ''), when: m.date ? day(m.date) : '', deco: m.done ? 'line-through' : 'none', color: m.done ? 'var(--color-neutral-700)' : 'var(--color-text)', go: goTab('goals') }); } });
+    const all = G.concat(T), n = all.length, shut = data.jlock && !this.jkey ? ' The journal is locked, so it was not searched.' : '';
+    vm.hits = all.slice(0, 60);
+    vm.note = (n ? n + (n === 1 ? ' result' : ' results') + (n > 60 ? ', showing the first 60.' : '.') : 'Nothing found for “' + (q || '').trim() + '”.') + shut;
+    return vm;
+  }
+
+  /* ── private journal: entries are encrypted in the browser with a key made from the passphrase (PBKDF2 → AES-GCM);
+   * only ciphertext is stored, saved to the project or synced, so nobody without the passphrase can read it ── */
+  canLock() { try { return !!(window.crypto && window.crypto.subtle && window.TextEncoder); } catch (e) { return false; } }
+  b64(buf) { const b = new Uint8Array(buf); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(r); }
+  unb64(str) { const r = atob(str), b = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) b[i] = r.charCodeAt(i); return b; }
+  async jDerive(pass, salt, iter) {
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async jEnc(key, text) { const iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: this.b64(iv), ct: this.b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text))) }; }
+  async jDec(key, o) { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: this.unb64(o.iv) }, key, this.unb64(o.ct))); }
+  /* the journal as readable text: all of it when there is no lock, what is in memory after unlocking, nothing while locked */
+  journalMap(data) { return data.jlock ? (this.jkey ? (this.jplain || {}) : {}) : (data.journal || {}); }
+  jSet(p) { this.setState(st => ({ jl: Object.assign({}, st.jl, p) })); }
+  async jLock(p1, p2) {
+    if (String(p1).length < 6) return this.jSet({ err: 'Use at least 6 characters.' });
+    if (p1 !== p2) return this.jSet({ err: 'The two passphrases don’t match.' });
+    this.jSet({ busy: true, err: '' });
+    try {
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 150000, key = await this.jDerive(p1, salt, iter);
+      const plain = Object.assign({}, (this.cur || this.state.data).journal || {}), enc = {};
+      for (const d of Object.keys(plain)) { if (String(plain[d] || '').trim()) enc[d] = await this.jEnc(key, plain[d]); }
+      const check = await this.jEnc(key, 'planner-journal'), saltB = this.b64(salt);
+      this.jkey = key; this.jsalt = saltB; this.jplain = plain; this.jpend = {};
+      this.mut(d => { d.jlock = { v: 1, kdf: 'PBKDF2-SHA256', cipher: 'AES-GCM-256', salt: saltB, iter, check }; d.journalEnc = enc; d.journal = {}; });
+      this.jSet({ busy: false, dlg: null, unlocked: true, err: '' });
+      this.say('Journal locked. Only your passphrase opens it.');
+    } catch (e) { this.jSet({ busy: false, err: 'Could not lock the journal (' + ((e && e.message) || e) + ').' }); }
+  }
+  async jUnlock(pass) {
+    const L = (this.cur || this.state.data).jlock;
+    if (!L) return;
+    this.jSet({ busy: true, err: '' });
+    try {
+      const key = await this.jDerive(pass, this.unb64(L.salt), L.iter || 150000);
+      let ok = false;
+      try { ok = (await this.jDec(key, L.check)) === 'planner-journal'; } catch (e) {}
+      if (!ok) return this.jSet({ busy: false, err: 'Wrong passphrase.' });
+      this.jkey = key; this.jsalt = L.salt; this.jpend = {};
+      await this.jLoad();
+      this.jSet({ busy: false, unlocked: true, err: '' });
+    } catch (e) { this.jSet({ busy: false, err: 'Could not unlock (' + ((e && e.message) || e) + ').' }); }
+  }
+  /* decrypt what is stored into memory, keeping any entry that is still waiting to be saved */
+  async jLoad() {
+    const key = this.jkey, enc = (this.cur || this.state.data).journalEnc || {}, out = {};
+    if (!key) return;
+    for (const d of Object.keys(enc)) { try { out[d] = await this.jDec(key, enc[d]); } catch (e) {} }
+    if (this.jkey !== key) return;
+    Object.keys(this.jpend || {}).forEach(d => { out[d] = (this.jplain || {})[d] || ''; });
+    this.jplain = out;
+    this.forceUpdate();
+  }
+  jWrite(day, val) {
+    this.jplain = Object.assign({}, this.jplain, { [day]: val });
+    this.jpend = Object.assign({}, this.jpend, { [day]: 1 });
+    this.jtimers = this.jtimers || {};
+    clearTimeout(this.jtimers[day]);
+    this.jtimers[day] = setTimeout(() => this.jFlush(day), 700);
+    this.forceUpdate();
+  }
+  async jFlush(day) {
+    const key = this.jkey, text = (this.jplain || {})[day] || '';
+    if (this.jtimers) { clearTimeout(this.jtimers[day]); delete this.jtimers[day]; }
+    if (!key || !(this.jpend || {})[day]) return;
+    try {
+      const c = text.trim() ? await this.jEnc(key, text) : null;
+      if (this.jkey === key && ((this.jplain || {})[day] || '') !== text) return; /* more was typed meanwhile: its own flush saves it */
+      this.mut(d => { if (!d.jlock) return; d.journalEnc = d.journalEnc || {}; if (c) d.journalEnc[day] = c; else delete d.journalEnc[day]; });
+      if (this.jpend) delete this.jpend[day];
+    } catch (e) {}
+  }
+  jForget() { Object.keys(this.jtimers || {}).forEach(d => this.jFlush(d)); this.jkey = null; this.jplain = {}; this.jSet({ unlocked: false, dlg: null, err: '' }); }
+  jRemove() {
+    if (!this.jkey) return;
+    Object.keys(this.jtimers || {}).forEach(d => clearTimeout(this.jtimers[d]));
+    const plain = {};
+    Object.keys(this.jplain || {}).forEach(d => { if (String(this.jplain[d] || '').trim()) plain[d] = this.jplain[d]; });
+    this.mut(d => { d.journal = plain; delete d.jlock; delete d.journalEnc; });
+    this.jkey = null; this.jsalt = null; this.jplain = {}; this.jpend = {}; this.jtimers = {};
+    this.jSet({ unlocked: false, dlg: null, err: '' });
+    this.say('Journal lock removed.');
+  }
+  /* after newer data arrived from another device: drop the key if the lock there is gone or different, else re-read the entries */
+  jAfterLoad() {
+    const L = (this.cur || this.state.data).jlock;
+    if (!this.jkey) return;
+    if (!L || L.salt !== this.jsalt) { this.jkey = null; this.jplain = {}; this.jpend = {}; this.jSet({ unlocked: false }); return; }
+    this.jLoad();
+  }
+  journalVM(data) {
+    const J = this.state.jl, locked = !!data.jlock, open = locked && !!this.jkey;
+    const val = sel => { const el = document.querySelector(sel); return el ? el.value : ''; };
+    const submit = () => { if (J.busy) return; if (locked) this.jUnlock(val('[data-jp1]')); else this.jLock(val('[data-jp1]'), val('[data-jp2]')); };
+    const form = (locked && !open) || (!locked && J.dlg === 'set');
+    const actions = form ? [] : !locked
+      ? (this.canLock() ? [{ label: 'Lock', tip: 'Protect the journal with a passphrase', run: () => this.jSet({ dlg: 'set', err: '' }) }] : [])
+      : [{ label: 'Lock now', tip: 'Hide the journal until the passphrase is entered again', run: () => this.jForget() }, { label: 'Remove lock', tip: 'Store the journal without encryption again', run: () => this.jRemove() }];
+    return {
+      actions, form, formTwo: !locked, showText: !form,
+      formTitle: locked ? 'The journal is locked' : 'Lock the journal',
+      formHint: locked ? 'Enter your passphrase to read and write. Moods stay visible.' : 'Entries are encrypted on this device before they are saved, so nobody without the passphrase can read them. That includes Claude: weekly reviews will stop using the journal. If you forget the passphrase, the journal cannot be recovered.',
+      hasErr: !!J.err, err: J.err, busy: J.busy, submit, submitLabel: J.busy ? 'Working…' : locked ? 'Unlock' : 'Lock journal',
+      formKey: e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } },
+      canCancel: !locked, cancel: () => this.jSet({ dlg: null, err: '' })
+    };
+  }
+
+  period(scope, today) {
+    const s = this.state[scope];
+    if (scope === 'day') {
+      const d = this.parse(s), cur = s === today;
+      return { kicker: this.D[d.getDay()] + (cur ? ' · Today' : ''), title: d.getDate() + ' ' + this.M[d.getMonth()] + ' ' + d.getFullYear(), resetLabel: 'Today', noun: 'day', step: n => this.add(s, n), a: s, b: s };
+    }
+    if (scope === 'week') {
+      const a = this.sow(s), b = this.add(a, 6), ad = this.parse(a), bd = this.parse(b), cur = a === this.sow(today);
+      const title = ad.getMonth() === bd.getMonth() ? ad.getDate() + '–' + bd.getDate() + ' ' + this.M[bd.getMonth()] + ' ' + bd.getFullYear() : this.fmt(a) + ' – ' + this.fmtY(b);
+      return { kicker: 'Week ' + this.weekNo(this.ws() ? a : this.add(a, 1)) + (cur ? ' · This week' : ''), title, resetLabel: 'This week', noun: 'week', step: n => this.add(s, 7 * n), a, b };
+    }
+    const d = this.parse(s), cur = s.slice(0, 7) === today.slice(0, 7);
+    return { kicker: d.getFullYear() + (cur ? ' · This month' : ''), title: this.M[d.getMonth()], resetLabel: 'This month', noun: 'month', step: n => this.addMonths(s, n),
+      a: s.slice(0, 7) + '-01', b: this.iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)) };
+  }
+  inList(t, scope, key, p) {
+    if (t.date) return t.date >= p.a && t.date <= p.b;
+    return t.scope === scope && t.key === key;
+  }
+
+  listVM(data, scope, today) {
+    const key = this.keyFor(scope, this.state[scope]), p = this.period(scope, today), baseOpts = this.timeOpts();
+    const defDate = () => (today >= p.a && today <= p.b ? today : p.a);
+    /* phone: no drag handles (touch can't drag onto the calendar), bigger tap targets, and each day of the week list carries its mood and Google events, since the week grid is hidden there */
+    const nar = !!this.state.narrow, noMood = { d: '', label: '', short: '', color: 'inherit', op: 1, value: '', title: '', onChange: null };
+    const dayEv = c => this.state.cal.events.filter(e => e.date === c).sort(this.byTime).map(e => ({ text: e.text, link: e.link || '', time: e.time || 'All day' }));
+    const dayMood = c => { const m = this.moodCell(data, c); if (!m.value) { m.color = 'var(--color-neutral-700)'; m.op = 1; } return m; };
+    const clash = this.clashMap(data, p.a, p.b), REP = { daily: 'every day', weekdays: 'on weekdays', weekly: 'every week', monthly: 'every month' };
+    const goalName = gid => { const g = this.find(data.goals, gid); return g ? (g.title || 'Untitled goal') : ''; };
+    const durOpts = cur => { const o = this.DURS.map(m => ({ v: String(m), l: this.durLabel(m) })); if (this.DURS.indexOf(cur) < 0) o.push({ v: String(cur), l: this.durLabel(cur) }); return o; };
+    const vm = t => {
+      const id = t.id, rm = quiet => this.removeTodo(id, quiet === true);
+      const set = fn => this.mut(d => { const x = this.find(d.todos, id); if (x) fn(x); });
+      const steps = t.steps || [], sd = steps.filter(x => x.done).length, cl = clash[id] || [], open = !!this.state.exp[id], gn = t.goalId ? goalName(t.goalId) : '', dur = this.durOf(t);
+      const setSteps = fn => set(x => { x.steps = x.steps || []; fn(x.steps, x); if (!x.steps.length) delete x.steps; });
+      const badges = [];
+      if (t.repeat && REP[t.repeat]) badges.push({ text: '↻ ' + REP[t.repeat], title: 'Repeats ' + REP[t.repeat] + '. The next one appears when you tick this one off.' });
+      if (gn) badges.push({ text: '◇ ' + gn, title: 'Goal: ' + gn });
+      if (steps.length) badges.push({ text: sd + '/' + steps.length + ' steps', title: steps.map(x => (x.done ? '✓ ' : '○ ') + x.text).join('\n') });
+      return {
+        text: t.text, date: t.date || '', time: t.time || '',
+        hasCarried: !!t.from, carried: t.from ? 'carried over from ' + this.fmt(t.from) : '',
+        timeOpts: t.time && !baseOpts.some(o => o.v === t.time) ? baseOpts.concat([{ v: t.time, l: t.time }]) : baseOpts,
+        hasTime: !!t.time, dur: String(dur), durOpts: durOpts(dur),
+        onDur: e => { const v = parseInt(e.target.value, 10); set(x => { if (v && v !== 30) x.dur = v; else delete x.dur; }); },
+        repeat: REP[t.repeat] ? t.repeat : '',
+        onRepeat: e => { const v = e.target.value; set(x => { if (v) { x.repeat = v; if (!x.date) { x.date = defDate(); x.key = this.keyFor(x.scope, x.date); } } else delete x.repeat; }); },
+        goalId: gn ? t.goalId : '', onGoal: e => { const v = e.target.value; set(x => { if (v) x.goalId = v; else delete x.goalId; }); },
+        badges, hasClash: cl.length > 0, clash: cl.length ? 'Overlaps ' + this.clip(cl[0], 22) + (cl.length > 1 ? ' +' + (cl.length - 1) : '') : '', clashTitle: 'Same time as: ' + cl.join(', '),
+        open, moreLabel: open ? 'Less' : 'More', chev: open ? '180deg' : '0deg',
+        toggleOpen: () => this.setState(st => ({ exp: Object.assign({}, st.exp, { [id]: !st.exp[id] }) })),
+        steps: steps.map(x => {
+          const sid = x.id, drop = () => setSteps((L, td) => { td.steps = L.filter(y => y.id !== sid); });
+          return {
+            text: x.text, done: !!x.done, tick: x.done ? 1 : 0, box: x.done ? 'var(--color-accent)' : 'var(--color-neutral-600)', color: x.done ? 'var(--color-neutral-700)' : 'var(--color-text)', deco: x.done ? 'line-through' : 'none',
+            toggle: () => setSteps(L => { const y = this.find(L, sid); if (y) y.done = !y.done; }),
+            onText: e => { const v = e.target.value; setSteps(L => { const y = this.find(L, sid); if (y) y.text = v; }); },
+            onBlur: e => { if (!e.target.value.trim()) drop(); },
+            remove: drop
+          };
+        }),
+        addStepKey: this.enter(v => setSteps(L => { L.push({ id: this.uid(), text: v, done: false }); })),
+        toggle: () => this.toggleTodo(id),
+        onText: e => { const v = e.target.value.replace(/\s*\n+\s*/g, ' '); set(x => { x.text = v; }); },
+        onBlur: e => { if (!e.target.value.trim()) rm(true); },
+        ...(() => { const f = this.dateField('t:' + id, t.date, v => set(x => { x.date = v; delete x.from; if (v) x.key = this.keyFor(x.scope, v); else { x.scope = scope; x.key = key; } })); return { date: f.value, onDate: f.onChange, onDateBlur: f.onBlur }; })(),
+        onTime: e => { const v = e.target.value; set(x => { x.time = v; if (v && !x.date) { x.date = defDate(); x.key = this.keyFor(x.scope, x.date); } }); },
+        onDragStart: this.dragStart(id),
+        remove: () => rm()
+      };
+    };
+    const when = t => (t.date || '9999-12-31') + ' ' + (t.time || '99:99');
+    const items = data.todos.filter(t => this.inList(t, scope, key, p));
+    const open = items.filter(t => !t.done).sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0));
+    const done = items.filter(t => t.done);
+    const addItem = (v, date) => this.mut(d => {
+      const dt = date || (scope === 'day' ? this.state.day : '');
+      const item = { id: this.uid(), scope, key: dt ? this.keyFor(scope, dt) : key, text: v, done: false, date: dt, time: '' };
+      if (this.props.newOnTop) d.todos.unshift(item); else d.todos.push(item);
+    });
+    let groups;
+    if (scope === 'week') {
+      groups = [];
+      const loose = open.filter(t => !t.date);
+      if (loose.length) groups.push({ hasHeader: true, label: 'Any day', sub: 'not scheduled yet', color: 'var(--color-text)', items: loose.map(vm), hasAdd: false, addPh: '', addKey: null, hasMood: false, mood: noMood, gev: [] });
+      for (let i = 0; i < 7; i++) {
+        const c = this.add(p.a, i), dt = this.parse(c), on = c === today, name = this.D[dt.getDay()];
+        groups.push({ hasHeader: true, label: name, sub: dt.getDate() + ' ' + this.Ms[dt.getMonth()] + (on ? ' · Today' : ''), color: on ? 'var(--color-accent-700)' : 'var(--color-text)',
+          items: open.filter(t => t.date === c).map(vm), hasAdd: true, addPh: 'Add to ' + name, addKey: this.enter(v => addItem(v, c)),
+          hasMood: nar, mood: nar ? dayMood(c) : noMood, gev: nar ? dayEv(c) : [] });
+      }
+    } else groups = [{ hasHeader: false, label: '', sub: '', color: '', items: open.map(vm), hasAdd: false, addPh: '', addKey: null, hasMood: false, mood: noMood, gev: [] }];
+    const parts = [];
+    if (open.length) parts.push(open.length + ' to do');
+    if (done.length) parts.push(done.length + ' done');
+    const dayOpts = [{ v: '', l: 'Any day' }];
+    if (scope === 'week') for (let i = 0; i < 7; i++) { const c = this.add(p.a, i), dt = this.parse(c); dayOpts.push({ v: c, l: this.D[dt.getDay()].slice(0, 3) + ' ' + dt.getDate() }); }
+    return {
+      kicker: p.kicker, title: p.title, resetLabel: p.resetLabel,
+      reset: () => this.setState({ [scope]: today }),
+      prev: () => this.setState({ [scope]: p.step(-1) }), next: () => this.setState({ [scope]: p.step(1) }),
+      placeholder: scope === 'week' ? 'Add a to-do for any day' : 'Add a to-do',
+      groups, done: done.map(vm), noOpen: scope !== 'week' && !open.length,
+      emptyMsg: items.length ? 'Everything is done.' : 'Nothing on the list for this ' + p.noun + ' yet.',
+      showDone: (this.props.showDone ?? true) && done.length > 0,
+      summary: parts.join(' · '),
+      isWeek: scope === 'week', isMonth: scope === 'month', hasDrag: scope !== 'day' && !nar,
+      rowCols: nar ? '24px minmax(0,1fr) 36px' : scope !== 'day' ? '14px 20px minmax(0,1fr) 28px' : '20px minmax(0,1fr) 28px',
+      indent: nar ? '34px' : scope !== 'day' ? '54px' : '30px',
+      dayOpts, min: p.a, max: p.b,
+      addKey: this.enter(v => addItem(v, '')),
+      clearDone: () => {
+        const gone = (this.cur || this.state.data).todos.map((t, i) => ({ t: JSON.parse(JSON.stringify(t)), i })).filter(o => o.t.done && this.inList(o.t, scope, key, p));
+        if (!gone.length) return;
+        this.mut(d => { d.todos = d.todos.filter(t => !(t.done && this.inList(t, scope, key, p))); });
+        this.say('Cleared ' + gone.length + ' done to-do' + (gone.length === 1 ? '' : 's'), d => { gone.forEach(o => { if (!this.find(d.todos, o.t.id)) d.todos.splice(Math.min(o.i, d.todos.length), 0, o.t); }); });
+      }
+    };
+  }
+
+  weekCal(data, today) {
+    const a = this.sow(this.state.week), days = [];
+    for (let i = 0; i < 7; i++) days.push(this.add(a, i));
+    const b = days[6], hrs = this.hours(), h0 = hrs[0], h1 = hrs[hrs.length - 1], ev = this.state.cal.events, H = this.HOUR;
+    const lo = h0 * 60, hi = (h1 + 1) * 60, px = m => (m - lo) / 60 * H;
+    const items = data.todos.filter(t => t.date && t.date >= a && t.date <= b);
+    const inRange = t => { if (!t.time) return false; const h = parseInt(t.time, 10); return h >= h0 && h <= h1; };
+    const anyCell = d => {
+      const match = t => t.date === d && !inRange(t);
+      return Object.assign({ chips: items.filter(match).sort(this.byTime).map(t => this.chip(t)), gev: this.gCell(ev.filter(match).sort(this.byTime)) }, this.target(d + '|any', d, ''));
+    };
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    const col = d => {
+      /* the day's timed to-dos and Google events as blocks: top = start, height = length; ones that overlap share the width side by side */
+      const B = [];
+      items.forEach(t => { if (t.date === d && inRange(t)) { const s = this.mins(t.time); B.push({ s, e: Math.min(hi, s + this.durOf(t)), t }); } });
+      ev.forEach(e => { if (e.date === d && inRange(e)) { const s = this.mins(e.time); B.push({ s, e: Math.min(hi, this.evEnd(e)), ev: e }); } });
+      B.sort((x, y) => x.s - y.s || y.e - x.e);
+      /* at most two side by side, so names stay readable; a third one at the same time is drawn just below (dashed: not at its real hour) */
+      let group = [], gEnd = -1, lanes = [];
+      const close = () => { group.forEach(x => { x.n = lanes.length; }); group = []; lanes = []; gEnd = -1; };
+      B.forEach(x => {
+        const top0 = px(x.s);
+        x.h = Math.max(18, px(x.e) - top0 - 2);
+        if (group.length && top0 >= gEnd) close();
+        let l = lanes.findIndex(bottom => bottom <= top0 + 0.5);
+        if (l < 0 && lanes.length < 2) { l = lanes.length; lanes.push(0); }
+        if (l < 0) { l = lanes[0] <= lanes[1] ? 0 : 1; x.top = lanes[l] + 2; x.pushed = true; } else x.top = top0;
+        lanes[l] = x.top + x.h; x.l = l; group.push(x); gEnd = Math.max(gEnd, lanes[l] + 2);
+      });
+      close();
+      const box = x => { const w = 100 / x.n; return { top: x.top.toFixed(1) + 'px', height: x.h.toFixed(1) + 'px', left: 'calc(' + (x.l * w).toFixed(3) + '% + 1px)', width: 'calc(' + w.toFixed(3) + '% - 3px)' }; };
+      const span = x => this.hhmm(x.s) + '–' + this.hhmm(x.e);
+      return Object.assign({
+        slots: hrs.map(h => ({ bg: this.state.over === d + '|' + h ? 'var(--color-accent-100)' : 'transparent' })),
+        blocks: B.filter(x => x.t).map(x => Object.assign(box(x), { bd: x.pushed ? '1px dashed var(--color-accent-700)' : '1px solid var(--color-accent)', text: x.t.text || 'Untitled', title: span(x) + ' · ' + (x.t.text || ''), deco: x.t.done ? 'line-through' : 'none', op: x.t.done ? 0.5 : 1, onDragStart: this.dragStart(x.t.id) })),
+        evs: B.filter(x => x.ev).map(x => Object.assign(box(x), { bd: x.pushed ? '1px dashed var(--color-neutral-600)' : '1px solid var(--color-neutral-500)', text: x.ev.text, title: x.ev.title || (span(x) + ' · ' + x.ev.text), link: x.ev.link || '' })),
+        hasNow: d === today && nowM >= lo && nowM < hi, nowTop: px(nowM).toFixed(1) + 'px'
+      }, this.colTarget(d, lo, hi));
+    };
+    return Object.assign({
+      head: days.map(d => { const dt = this.parse(d), on = d === today; return { name: this.D[dt.getDay()].slice(0, 3), num: dt.getDate(), color: on ? 'var(--color-accent-700)' : 'var(--color-text)', mark: on ? 'inset 0 -2px 0 var(--color-accent)' : 'none', mood: this.moodCell(data, d) }; }),
+      any: days.map(anyCell),
+      hourH: H + 'px', hoursCol: hrs.map(h => ({ h: String(h), label: this.pad(h) + ':00' })), cols: days.map(col)
+    }, this.moodSum(data, a, b));
+  }
+  /* dropping on a day column: the half hour under the pointer becomes the start time */
+  colTarget(d, lo, hi) {
+    const at = e => { const r = e.currentTarget.getBoundingClientRect(); return Math.max(lo, Math.min(hi - 30, lo + Math.floor(Math.max(0, e.clientY - r.top) / this.HOUR * 2) * 30)); };
+    return {
+      onOver: e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const k = d + '|' + Math.floor(at(e) / 60); if (this.state.over !== k) this.setState({ over: k }); },
+      onDrop: e => this.drop(e, d, this.hhmm(at(e)))
+    };
+  }
+
+  monthCal(data, today) {
+    const s = this.state.month, cd = this.parse(s), y = cd.getFullYear(), m = cd.getMonth(), ev = this.state.cal.events;
+    const start = this.sow(this.iso(new Date(y, m, 1))), end = this.add(this.sow(this.iso(new Date(y, m + 1, 0))), 6);
+    const items = data.todos.filter(t => t.date && t.date >= start && t.date <= end);
+    const cells = [];
+    /* phone month grid: up to four marks per day (gold circles = to-dos, hollow once done; dark squares = Google events); tapping a day opens it */
+    const DOT = { open: { bg: 'var(--color-accent-600)', bd: 'var(--color-accent-600)', r: '50%' }, done: { bg: 'transparent', bd: 'var(--color-accent-600)', r: '50%' }, ev: { bg: 'var(--color-neutral-800)', bd: 'var(--color-neutral-800)', r: '1px' } };
+    const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    for (let c = start; c <= end; c = this.add(c, 1)) {
+      const dt = this.parse(c), on = c === today, out = dt.getMonth() !== m, day = c;
+      const todo = items.filter(t => t.date === c).sort(this.byTime), gev = ev.filter(e => e.date === c).sort(this.byTime), mo = this.moodOf(data, c);
+      const dots = todo.map(t => (t.done ? DOT.done : DOT.open)).concat(gev.map(() => DOT.ev));
+      const said = [todo.length ? pl(todo.length, 'to-do') : '', gev.length ? pl(gev.length, 'event') : '', mo ? 'mood ' + mo.l : ''].filter(Boolean).join(', ');
+      cells.push(Object.assign({
+        num: dt.getDate(), op: out ? 0.4 : 1, mood: this.moodCell(data, c),
+        numColor: on ? 'var(--color-accent-700)' : 'var(--color-text)', numDeco: on ? 'underline' : 'none',
+        chips: todo.map(t => this.chip(t)),
+        gev: this.gCell(gev),
+        open: () => this.setState({ view: 'day', day }),
+        aria: this.D[dt.getDay()] + ' ' + dt.getDate() + ' ' + this.M[dt.getMonth()] + (said ? ': ' + said : '') + '. Open the day',
+        dots: dots.slice(0, 4), hasMore: dots.length > 4, more: '+' + Math.max(0, dots.length - 4),
+        hasMi: !!mo, mi: { d: mo ? mo.d : '', color: mo ? this.moodInk(mo) : 'transparent' },
+        numM: on ? 'var(--color-accent-700)' : out ? 'var(--color-neutral-700)' : 'var(--color-text)',
+        bgM: on ? 'var(--color-accent-100)' : out ? 'color-mix(in srgb, var(--color-text) 4%, transparent)' : 'transparent'
+      }, this.target('m|' + c, c, undefined)));
+    }
+    const dows = [];
+    for (let i = 0; i < 7; i++) dows.push(this.D[(i + this.ws()) % 7].slice(0, 3));
+    return Object.assign({ dows, cells }, this.moodSum(data, this.iso(new Date(y, m, 1)), this.iso(new Date(y, m + 1, 0))));
+  }
+
+  tlVM(data, today) {
+    const goals = data.goals, ids = new Set(goals.map(g => g.id)), ms = data.milestones.filter(m => ids.has(m.goalId));
+    const dd = (x, y) => Math.round((this.parse(y) - this.parse(x)) / 864e5);
+    const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    const editGoals = () => this.setState({ view: 'goals' });
+    if (!goals.length) return { empty: true, hasGoals: false, kicker: 'Goals timeline', title: 'No goals yet', months: [], goals: [], todayLeft: '0%', todayLabel: '', editGoals };
+    let lo = today, hi = today;
+    const ext = d => { if (!d) return; if (d < lo) lo = d; if (d > hi) hi = d; };
+    goals.forEach(g => { ext(g.start); ext(g.end); });
+    ms.forEach(m => ext(m.date));
+    const a = lo.slice(0, 7) + '-01', hd = this.parse(hi), b = this.iso(new Date(hd.getFullYear(), hd.getMonth() + 1, 1));
+    const span = Math.max(1, dd(a, b)), pos = s => Math.max(0, Math.min(1, dd(a, s) / span)), pct = f => (f * 100).toFixed(3) + '%';
+    const ml = [];
+    for (let c = a; c < b; c = this.addMonths(c, 1)) ml.push(c);
+    const nm = ml.length, step = this.state.narrow ? (nm > 16 ? 6 : nm > 8 ? 3 : nm > 4 ? 2 : 1) : (nm > 16 ? 3 : nm > 8 ? 2 : 1);
+    const months = ml.map((c, i) => { const d = this.parse(c); return { left: pct(pos(c)), label: i % step ? '' : this.Ms[d.getMonth()] + (i === 0 || d.getMonth() === 0 ? ' ' + d.getFullYear() : '') }; });
+    const la = this.parse(a), lb = this.parse(this.add(b, -1));
+    const title = la.getFullYear() === lb.getFullYear()
+      ? (la.getMonth() === lb.getMonth() ? this.M[la.getMonth()] : this.M[la.getMonth()] + ' – ' + this.M[lb.getMonth()]) + ' ' + lb.getFullYear()
+      : this.M[la.getMonth()] + ' ' + la.getFullYear() + ' – ' + this.M[lb.getMonth()] + ' ' + lb.getFullYear();
+    const ST = {
+      done: { tag: 'tag-accent', status: 'Done', border: '1px solid var(--color-accent)', bg: 'var(--color-accent-100)', ring: 'none', segBg: 'var(--color-accent-300)', segBorder: '1px solid var(--color-accent)', num: 'var(--color-accent-900)', noteColor: 'var(--color-accent-800)' },
+      now: { tag: 'tag-outline', status: 'Now', border: '1px solid var(--color-accent)', bg: 'transparent', ring: 'inset 0 0 0 1px var(--color-accent)', segBg: 'var(--color-accent-100)', segBorder: '1px solid var(--color-accent)', num: 'var(--color-accent-800)', noteColor: 'var(--color-accent-800)' },
+      overdue: { tag: 'tag-accent', status: 'Overdue', border: '1px dashed var(--color-accent-700)', bg: 'transparent', ring: 'none', segBg: 'var(--color-accent-100)', segBorder: '1px dashed var(--color-accent-700)', num: 'var(--color-accent-800)', noteColor: 'var(--color-accent-800)' },
+      upcoming: { tag: 'tag-neutral', status: 'Upcoming', border: '1px solid var(--color-divider)', bg: 'transparent', ring: 'none', segBg: 'transparent', segBorder: '1px solid var(--color-neutral-400)', num: 'var(--color-neutral-700)', noteColor: 'var(--color-neutral-700)' },
+      ended: { tag: 'tag-neutral', status: 'Ended', border: '1px solid var(--color-divider)', bg: 'transparent', ring: 'none', segBg: 'var(--color-neutral-200)', segBorder: '1px solid var(--color-neutral-400)', num: 'var(--color-neutral-700)', noteColor: 'var(--color-neutral-700)' }
+    };
+    const rows = goals.map((g, gi) => {
+      const gm = ms.filter(m => m.goalId === g.id);
+      const dated = gm.filter(m => m.date).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)), undated = gm.filter(m => !m.date);
+      const start = g.start || (dated[0] && dated[0].date) || today;
+      const groups = [];
+      dated.forEach(m => { const l = groups[groups.length - 1]; if (l && l.date === m.date) l.items.push(m); else groups.push({ date: m.date, items: [m] }); });
+      const raw = [];
+      let prev = start;
+      groups.forEach(gr => { raw.push({ from: gr.date < prev ? gr.date : prev, to: gr.date, items: gr.items }); if (gr.date > prev) prev = gr.date; });
+      const end = g.end && g.end > prev ? g.end : prev;
+      if (!groups.length || end > prev) raw.push({ from: prev, to: end, items: [], tail: true });
+      let nowIdx = -1;
+      const stages = raw.map((s, i) => {
+        const n = s.items.length, nd = s.items.filter(m => m.done).length, cnt = n > 1 ? ' · ' + nd + ' of ' + n + ' done' : '';
+        let k, note;
+        if (n && nd === n) { k = 'done'; note = n > 1 ? 'All ' + n + ' done' : 'Completed'; }
+        else if (s.to < today) { k = n ? 'overdue' : 'ended'; note = n ? pl(dd(s.to, today), 'day') + ' overdue' + cnt : 'Goal period ended'; }
+        else if (nowIdx < 0 && today >= start) { k = 'now'; nowIdx = i; const left = dd(today, s.to); note = (left ? pl(left, 'day') + ' left' : 'Due today') + cnt; }
+        else { k = 'upcoming'; const until = dd(today, s.from); note = (until > 0 ? 'Starts in ' + pl(until, 'day') : 'Next') + cnt; }
+        const S = ST[k], label = 'Stage ' + (i + 1), range = s.from === s.to ? this.fmt(s.to) : this.fmt(s.from) + ' → ' + this.fmt(s.to);
+        return Object.assign({}, S, {
+          k, label, range, note, n: String(i + 1),
+          items: s.items.map(m => this.mvm(m)), noItems: !n,
+          emptyText: groups.length ? 'No milestones. Runs until the goal’s end date.' : 'No milestones yet. Add them in the Goals tab to split this goal into stages.',
+          arrow: i < raw.length - 1,
+          left: pct(pos(s.from)), width: 'calc(' + pct(pos(s.to) - pos(s.from)) + ' - 2px)',
+          title: label + ' · ' + range + ' · ' + S.status,
+          to: s.to, cnt: n, allDone: !!n && nd === n, names: s.items.map(m => m.title || 'Milestone')
+        });
+      });
+      const total = gm.length, doneN = gm.filter(m => m.done).length;
+      let status = '';
+      if (total && doneN === total) status = 'All stages done';
+      else if (nowIdx >= 0) status = 'Now: ' + stages[nowIdx].label + ' of ' + stages.length + ' · ' + stages[nowIdx].note;
+      else if (today < start) status = 'Starts ' + this.fmt(start) + ' · in ' + pl(dd(today, start), 'day');
+      else if (stages.some(s => s.k === 'overdue')) status = 'Overdue: ' + stages.filter(s => s.k === 'overdue').map(s => s.label).join(', ');
+      return {
+        n: this.pad(gi + 1), title: g.title || 'Untitled goal',
+        range: this.fmt(start) + ' – ' + this.fmtY(g.end || end), status,
+        progress: total ? doneN + ' of ' + pl(total, 'milestone') + ' done' : 'No milestones yet',
+        stages,
+        marks: stages.filter(s => s.cnt).map(s => ({
+          left: pct(pos(s.to)), count: s.cnt > 1 ? String(s.cnt) : '',
+          fill: s.allDone ? 'var(--color-accent)' : 'var(--color-bg)',
+          title: (s.cnt > 1 ? s.cnt + ' milestones, ' : '') + this.fmt(s.to) + ': ' + s.names.join(' · ')
+        })),
+        hasUndated: undated.length > 0, undatedText: 'Without a date: ' + undated.map(m => m.title || 'Milestone').join(', ')
+      };
+    });
+    return { empty: false, hasGoals: true, kicker: 'Goals timeline', title, months, goals: rows, todayLeft: pct(pos(today)), todayLabel: 'Today · ' + this.fmt(today), editGoals };
+  }
+
+  mvm(m) {
+    const id = m.id;
+    return {
+      title: m.title, date: m.date || '', fill: m.done ? 'var(--color-accent)' : 'transparent',
+      deco: m.done ? 'line-through' : 'none', op: m.done ? 0.55 : 1,
+      toggle: () => this.mut(d => { const x = this.find(d.milestones, id); if (x) x.done = !x.done; }),
+      onTitle: e => { const v = e.target.value.replace(/\s*\n+\s*/g, ' '); this.mut(d => { const x = this.find(d.milestones, id); if (x) x.title = v; }); },
+      ...(() => { const f = this.dateField('m:' + id, m.date, v => { if (v) this.mut(d => { const x = this.find(d.milestones, id); if (x) x.date = v; }); }); return { date: f.value, onDate: f.onChange, onDateBlur: f.onBlur }; })(),
+      remove: () => {
+        const item = Object.assign({}, m);
+        this.mut(d => { d.milestones = d.milestones.filter(x => x.id !== id); });
+        this.say('Removed “' + this.clip(m.title || 'Milestone', 40) + '”', d => { if (!this.find(d.milestones, id)) d.milestones.push(item); });
+      }
+    };
+  }
+
+  goalsVM(data, today) {
+    const list = data.goals.map((g, i) => {
+      const id = g.id;
+      const upd = k => e => { const v = e.target.value.replace(/\s*\n+\s*/g, ' '); this.mut(d => { const x = this.find(d.goals, id); if (x) x[k] = v; }); };
+      const lt = data.todos.filter(t => t.goalId === id), lo = lt.filter(t => !t.done).length;
+      const df = k => this.dateField('g:' + k + ':' + id, g[k], v => { if (!v) return; this.mut(d => { const x = this.find(d.goals, id); if (!x) return; x[k] = v; if (x.start && x.end && x.start > x.end) { if (k === 'start') x.end = v; else x.start = v; } }); });
+      const fs = df('start'), fe = df('end');
+      const ms = data.milestones.filter(m => m.goalId === id).sort((a, b) => ((a.date || '') < (b.date || '') ? -1 : 1)).map(m => this.mvm(m));
+      const done = data.milestones.filter(m => m.goalId === id && m.done).length;
+      return {
+        n: this.pad(i + 1), title: g.title, onTitle: upd('title'), start: fs.value, onStart: fs.onChange, onStartBlur: fs.onBlur, end: fe.value, onEnd: fe.onChange, onEndBlur: fe.onBlur,
+        ms, progress: ms.length ? done + ' of ' + ms.length + ' done' : '',
+        hasLinked: lt.length > 0, linked: lt.length + ' linked to-do' + (lt.length === 1 ? '' : 's') + (lo ? ' · ' + lo + ' open' : ' · all done'),
+        remove: () => {
+          const cur = this.cur || this.state.data, gi = cur.goals.findIndex(x => x.id === id), goal = Object.assign({}, g), mss = cur.milestones.filter(x => x.goalId === id).map(x => Object.assign({}, x));
+          this.mut(d => { d.goals = d.goals.filter(x => x.id !== id); d.milestones = d.milestones.filter(x => x.goalId !== id); });
+          this.say('Deleted goal “' + this.clip(g.title || 'Untitled goal', 30) + '”' + (mss.length ? ' and ' + mss.length + ' milestone' + (mss.length === 1 ? '' : 's') : ''), d => { if (!this.find(d.goals, id)) d.goals.splice(Math.min(Math.max(gi, 0), d.goals.length), 0, goal); mss.forEach(x => { if (!this.find(d.milestones, x.id)) d.milestones.push(x); }); });
+        },
+        addMsKey: this.enter(v => this.mut(d => { const x = this.find(d.goals, id); d.milestones.push({ id: this.uid(), goalId: id, title: v, date: (x && x.end) || today, done: false }); }))
+      };
+    });
+    return {
+      list, empty: !list.length,
+      emptyHint: 'Each goal gets a start date, an end date and its own milestones. Goals are drawn on the Timeline tab.',
+      addGoalKey: this.enter(v => this.mut(d => { d.goals.push({ id: this.uid(), title: v, start: today, end: this.addMonths(today, 3) }); }))
+    };
+  }
+
+  /* ── Weekly review: the facts of one week, shown as figures and sent to Claude for the written review ── */
+  weekFacts(data, ws, today) {
+    const we = this.add(ws, 6), key = ws, p = { a: ws, b: we }, nws = this.add(ws, 7), nwe = this.add(ws, 13);
+    const items = data.todos.filter(t => this.inList(t, 'week', key, p));
+    const done = items.filter(t => t.done), open = items.filter(t => !t.done), carried = items.filter(t => t.from);
+    const days = []; for (let i = 0; i < 7; i++) days.push(this.add(ws, i));
+    const moods = days.map(d => ({ date: d, mood: (data.mood || {})[d] || '' }));
+    /* the journal reaches a review only when it is not locked and the switch in the Review tab is on */
+    const jm = data.jlock || (data.settings || {}).reviewJournal === false ? {} : (data.journal || {});
+    const journal = days.map(d => ({ date: d, text: String(jm[d] || '').trim() })).filter(j => j.text);
+    const rDone = new Set(((data.routineDone || {})['w:' + ws]) || []), routines = ((data.routines || {}).week || []).map(r => ({ text: r.text, done: rDone.has(r.id) }));
+    const goals = data.goals.map(g => {
+      const ms = data.milestones.filter(m => m.goalId === g.id), lt = items.filter(t => t.goalId === g.id), ld = lt.filter(t => t.done);
+      return { id: g.id, linkedDone: ld.length, linkedOpen: lt.length - ld.length, mins: ld.reduce((sum, t) => sum + this.durOf(t), 0), title: g.title || 'Untitled goal', start: g.start, end: g.end, daysLeft: g.end ? Math.round((this.parse(g.end) - this.parse(today)) / 864e5) : null,
+        done: ms.filter(m => m.done).length, total: ms.length,
+        milestones: ms.map(m => ({ title: m.title, date: m.date || '', done: !!m.done, status: m.done ? 'done' : !m.date ? 'no date' : m.date < today ? 'MISSED' : m.date <= this.add(today, 14) ? 'due soon' : 'later' })) };
+    });
+    const nextTodos = data.todos.filter(t => !t.done && t.date && t.date >= nws && t.date <= nwe).sort((a, b) => ((a.date + a.time) < (b.date + b.time) ? -1 : 1));
+    const nextEvents = this.state.cal.events.filter(e => e.date >= nws && e.date <= nwe);
+    const cm = this.clashMap(data, nws, nwe), nextClash = nextTodos.filter(t => cm[t.id]).map(t => ({ t, names: cm[t.id] }));
+    return { ws, we, nws, nwe, items, done, open, carried, moods, journal, routines, goals, nextTodos, nextEvents, nextClash };
+  }
+  reviewPrompt(f, today) {
+    const L = [], day = d => this.D[this.parse(d).getDay()].slice(0, 3) + ' ' + this.fmt(d), gname = gid => { const g = f.goals.find(y => y.id === gid); return g ? g.title : ''; }, t = x => (x.date ? day(x.date) : 'no day') + (x.time ? ' ' + x.time + ' (' + this.durLabel(this.durOf(x)) + ')' : '') + ' — ' + x.text + (x.steps && x.steps.length ? ' [' + x.steps.filter(st => st.done).length + '/' + x.steps.length + ' steps]' : '') + (x.goalId && gname(x.goalId) ? ' [goal: ' + gname(x.goalId) + ']' : '') + (x.repeat ? ' [repeats ' + x.repeat + ']' : '') + (x.from ? ' (carried over from ' + this.fmt(x.from) + ')' : '');
+    L.push('You are my accountability coach. Write my weekly review for the week ' + this.fmtY(f.ws) + ' to ' + this.fmtY(f.we) + '. Today is ' + day(today) + '.');
+    L.push('Be direct and honest, like a coach who wants me to win: name what slipped and why it matters, no flattery, no filler. Use my own words for tasks. Plain text only (no markdown symbols like # or **). Use these headings in capitals, each followed by short lines starting with "• ": MOOD OF THE WEEK, WHAT GOT DONE, WHAT SLIPPED, GOALS AND DEADLINES, THE COMING WEEK, 3 COMMITMENTS. Under GOALS AND DEADLINES call out every MISSED or due-soon milestone by name with its date, and say whether my pace this week is enough to hit each goal. Under THE COMING WEEK comment on the load, clashes and what to protect time for. 3 COMMITMENTS = three concrete, checkable things for next week. Keep it under 450 words.');
+    L.push('', 'MOODS (one per day, blank = not recorded):'); f.moods.forEach(m => L.push(day(m.date) + ': ' + (m.mood || '—')));
+    L.push('', 'DONE (' + f.done.length + '):'); f.done.forEach(x => L.push('- ' + t(x)));
+    L.push('', 'NOT DONE (' + f.open.length + '):'); f.open.forEach(x => L.push('- ' + t(x)));
+    L.push('', 'WEEKLY ROUTINES:'); f.routines.forEach(r => L.push('- [' + (r.done ? 'x' : ' ') + '] ' + r.text));
+    L.push('', 'GOALS:'); f.goals.forEach(g => { L.push('- ' + g.title + ' (' + (g.start || '?') + ' to ' + (g.end || '?') + (g.daysLeft !== null ? ', ' + g.daysLeft + ' days left' : '') + ', ' + g.done + '/' + g.total + ' milestones done; this week ' + g.linkedDone + ' linked to-dos done (' + this.durLabel(g.mins) + '), ' + g.linkedOpen + ' still open)'); g.milestones.forEach(m => L.push('    • ' + m.title + ' — ' + (m.date || 'no date') + ' — ' + m.status)); });
+    L.push('', 'NEXT WEEK (' + this.fmt(f.nws) + '–' + this.fmt(f.nwe) + ') PLANNED TO-DOS:'); f.nextTodos.forEach(x => L.push('- ' + t(x)));
+    L.push('', 'NEXT WEEK CALENDAR:'); f.nextEvents.forEach(e => L.push('- ' + day(e.date) + ' ' + (e.time || '') + ' ' + e.text));
+    if (f.nextClash.length) { L.push('', 'NEXT WEEK CLASHES (overlapping times):'); f.nextClash.forEach(c => L.push('- ' + t(c.t) + ' — same time as: ' + c.names.join(', '))); }
+    if (f.journal.length) { L.push('', 'MY JOURNAL THIS WEEK (for context on mood and energy; do not quote private details back):'); f.journal.forEach(j => L.push(day(j.date) + ': ' + j.text.slice(0, 1200))); }
+    return L.join('\n');
+  }
+  async runReview(ws) {
+    if (this.state.rvw.busy) return;
+    const today = this.iso(new Date()), f = this.weekFacts(this.cur || this.state.data, ws, today);
+    const cc = window.claude && window.claude.complete;
+    if (typeof cc !== 'function') { this.setState({ rvw: { busy: false, error: 'Claude isn’t available in this view. Open the planner in Claude to run the review, or ask Claude in chat for your weekly review.' } }); return; }
+    this.setState({ rvw: { busy: true, error: '' } });
+    try {
+      const text = String(await cc({ model: 'claude-sonnet', messages: [{ role: 'user', content: this.reviewPrompt(f, today) }] }) || '').trim();
+      if (!text) throw new Error('empty answer');
+      this.mut(d => { d.reviews = d.reviews || {}; d.reviews[ws] = { text, at: new Date().toISOString() }; });
+      this.setState({ rvw: { busy: false, error: '' } });
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      if (/^cancelled$/.test(m)) { this.setState({ rvw: { busy: false, error: '' } }); return; }
+      this.setState({ rvw: { busy: false, error: /not_granted|denied/i.test(m) ? 'Claude wasn’t allowed to run here. Allow it when the planner asks, then try again.' : /rate/i.test(m) ? 'Too many requests just now. Try again in a minute.' : 'The review didn’t come through (' + m.replace(/^claude\.complete:\s*/, '') + '). Try again.' } });
+    }
+  }
+  reviewVMw(data, today) {
+    const ws = this.sow(this.state.rweek), f = this.weekFacts(data, ws, today), cur = ws === this.sow(today);
+    const n = f.items.length, pct = n ? Math.round(100 * f.done.length / n) : 0, rd = f.routines.filter(r => r.done).length;
+    const missed = [], soon = [];
+    f.goals.forEach(g => g.milestones.forEach(m => { if (m.status === 'MISSED') missed.push(Object.assign({ goal: g.title }, m)); else if (m.status === 'due soon') soon.push(Object.assign({ goal: g.title }, m)); }));
+    const recorded = f.moods.filter(m => m.mood), posN = recorded.filter(m => (this.MOODS.find(x => x.k === m.mood) || {}).pos).length;
+    const stats = [
+      { label: 'Tasks done', value: f.done.length + '/' + n, sub: n ? pct + '% completed' : 'nothing planned', color: pct >= 70 ? 'var(--color-accent-700)' : 'var(--color-text)' },
+      { label: 'Carried over', value: String(f.carried.length), sub: f.carried.length ? 'slipped from an earlier day' : 'none slipped', color: 'var(--color-text)' },
+      { label: 'Routines', value: rd + '/' + f.routines.length, sub: 'weekly review items', color: 'var(--color-text)' },
+      { label: 'Moods', value: posN + '/' + recorded.length, sub: recorded.length ? 'good days of ' + recorded.length + ' recorded' : 'no moods recorded', color: 'var(--color-text)' },
+      { label: 'Deadlines', value: String(missed.length), sub: missed.length ? 'missed · ' + soon.length + ' due in 14 days' : soon.length + ' due in the next 14 days', color: missed.length ? 'var(--color-accent-800)' : 'var(--color-text)' }
+    ];
+    const dl = missed.concat(soon).sort((a, b) => (a.date < b.date ? -1 : 1)).map(m => {
+      const k = Math.round((this.parse(m.date) - this.parse(today)) / 864e5);
+      return { goal: m.goal, title: m.title, when: k < 0 ? 'missed · ' + this.fmt(m.date) : k === 0 ? 'due today' : 'in ' + k + ' day' + (k === 1 ? '' : 's') + ' · ' + this.fmt(m.date), color: k < 0 ? 'var(--color-accent-800)' : 'var(--color-neutral-700)' };
+    });
+    const own = ((data.reviews || {})[ws]), sch = this.state.sched[ws], pick = own && sch ? (own.at > sch.at ? own : sch) : own || sch;
+    const at = pick && pick.at ? new Date(pick.at) : null;
+    return {
+      kicker: 'Weekly review' + (cur ? ' · This week' : ''),
+      title: this.fmt(f.ws) + ' – ' + this.fmtY(f.we),
+      reset: () => this.setState({ rweek: today }), prev: () => this.setState({ rweek: this.add(ws, -7) }), next: () => this.setState({ rweek: this.add(ws, 7) }),
+      stats,
+      moods: f.moods.map(m => { const x = this.MOODS.find(y => y.k === m.mood); return { day: this.D[this.parse(m.date).getDay()].slice(0, 3) + ' ' + this.fmt(m.date), label: x ? x.l : 'Not recorded', d: x ? x.d : 'M5 12h14', color: x ? this.moodInk(x) : 'var(--color-neutral-500)' }; }),
+      dl, noDl: !dl.length,
+      gl: f.goals.filter(g => g.linkedDone || g.linkedOpen).map(g => ({ goal: g.title, sum: g.linkedDone + ' done' + (g.mins ? ' · ' + this.durLabel(g.mins) : '') + (g.linkedOpen ? ' · ' + g.linkedOpen + ' open' : '') })),
+      noGl: !f.goals.some(g => g.linkedDone || g.linkedOpen),
+      useJournal: !data.jlock && (data.settings || {}).reviewJournal !== false, journalLocked: !!data.jlock,
+      journalNote: data.jlock ? 'The journal is locked, so reviews don’t read it.' : 'Let reviews read my journal',
+      onUseJournal: e => { const on = !!e.target.checked; this.mut(d => { d.settings = Object.assign({}, d.settings, { reviewJournal: on }); }); },
+      open: f.open.sort((a, b) => ((a.date || '') + (a.time || '') < (b.date || '') + (b.time || '') ? -1 : 1)).map(t => ({ when: t.date ? this.D[this.parse(t.date).getDay()].slice(0, 3) + (t.time ? ' ' + t.time : '') : 'Any day', text: t.text })),
+      allDone: !f.open.length,
+      busy: this.state.rvw.busy, btn: this.state.rvw.busy ? 'Analysing…' : pick ? 'Analyse again' : 'Analyse this week',
+      run: () => this.runReview(ws),
+      hasError: !!this.state.rvw.error, error: this.state.rvw.error,
+      meta: pick ? (pick === sch ? 'Sunday review by Claude · ' : 'Analysed ') + (at ? this.fmt(this.iso(at)) + ', ' + this.pad(at.getHours()) + ':' + this.pad(at.getMinutes()) : '') : 'Uses your moods, to-dos, routines, goals and next week’s calendar. Analyse copies a prompt for Claude; paste Claude’s answer back here.',
+      text: pick ? pick.text : ''
+    };
+  }
+
+  renderVals() {
+    const today = this.iso(new Date()), data = this.state.data, v = this.state.view, C = this.state.cal;
+    const openIn = scope => { const k = this.keyFor(scope, this.state[scope]), p = this.period(scope, today); return data.todos.filter(t => !t.done && this.inList(t, scope, k, p)).length; };
+    const tabs = [['day', 'Day', openIn('day')], ['week', 'Week', openIn('week')], ['month', 'Month', openIn('month')], ['goals', 'Goals', data.goals.length], ['timeline', 'Timeline', 0], ['review', 'Review', 0]].map(([k, label, n], i) => ({
+      label, count: n ? String(n) : '', active: v === k, tip: label + ' · press ' + (i + 1),
+      color: v === k ? 'var(--color-accent-700)' : 'var(--color-text)',
+      mark: v === k ? 'var(--color-accent)' : 'transparent', pick: () => this.setView(k)
+    }));
+    const isList = v === 'day' || v === 'week' || v === 'month', narrow = !!this.state.narrow, finding = this.state.q !== null, T = this.state.toast, locked = !!data.jlock;
+    const wkKey = v === 'week' && !narrow && !finding ? this.sow(this.state.week) : null;
+    if (wkKey && this.scrolledFor !== wkKey) { this.scrolledFor = wkKey; this.scrollCal(); }
+    if (!wkKey) this.scrolledFor = null;
+    const hm = d => this.pad(d.getHours()) + ':' + this.pad(d.getMinutes());
+    const cs = {
+      sync: () => { if (window.plannerApp) window.plannerApp.syncTap(); if (!C.busy) this.loadSync().then(() => this.saveState()); },
+      settings: () => { if (window.plannerApp) window.plannerApp.openSettings(); },btn: C.busy ? 'Syncing…' : 'Sync',
+      tip: 'Sync with Google: sends your to-dos to Google Calendar, brings back events moved or renamed there, and saves the planner to your Google Drive for your other devices.',
+      l1: C.synced ? 'Google Calendar synced ' + this.fmt(C.synced.slice(0, 10)) + ', ' + C.synced.slice(11, 16) : 'Google Calendar not synced yet',
+      l2: (window.plannerApp && window.plannerApp.hint(false)) || (C.error ? C.error : C.checked ? C.events.length + ' events' + (this.listNote ? ' · ' + this.listNote : '') + ' · checked ' + hm(C.checked) : 'Press Sync'),
+      /* shorter lines for the phone header */
+      m1: C.synced ? 'Synced ' + this.fmt(C.synced.slice(0, 10)) + ', ' + C.synced.slice(11, 16) : 'Not synced yet',
+      m2: (window.plannerApp && window.plannerApp.hint(true)) || (C.error ? C.error : C.checked ? (({ 'List copied from your last sync': 'List updated', 'This device has newer changes': 'Newer on this device', 'List up to date': 'List up to date' })[this.listNote] || C.events.length + ' events') + ' · ' + hm(C.checked) : 'Press Sync')
+    };
+    const dm = this.moodOf(data, this.state.day), dayK = this.state.day;
+    const moodChips = this.MOODS.map(m => {
+      const on = !!dm && dm.k === m.k;
+      return { label: m.l, d: m.d, on, border: on ? 'var(--color-accent)' : 'var(--color-divider)', bg: on ? 'var(--color-accent-100)' : 'transparent', color: on ? 'var(--color-accent-800)' : this.moodInk(m), pick: () => this.setMood(dayK, on ? '' : m.k) };
+    });
+    const dayEvents = v === 'day' ? C.events.filter(e => e.date === this.state.day).sort(this.byTime).map(e => ({ text: e.text, link: e.link || '', time: e.time || 'All day' })) : [];
+    return {
+      tabs, cs, dayEvents, hasDayEvents: dayEvents.length > 0, calRef: this.calRef, moodChips,
+      moodOpts: [{ v: '', l: 'No mood' }].concat(this.MOODS.map(m => ({ v: m.k, l: m.l }))),
+      vList: isList && !finding, vGoals: v === 'goals' && !finding, vTimeline: v === 'timeline' && !finding, vReview: v === 'review' && !finding,
+      search: this.searchVM(data, today),
+      toast: { show: !!T, label: T ? T.label : '', can: !!(T && T.can), undo: () => this.undo() },
+      nudge: { show: v === 'day' && !finding && this.state.day === today && new Date().getHours() >= 20 && !(data.mood || {})[today] && this.state.nudgeOff !== today, dismiss: () => this.setState({ nudgeOff: today }) },
+      oneLine: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } },
+      repeatOpts: [{ v: '', l: 'Never' }, { v: 'daily', l: 'Every day' }, { v: 'weekdays', l: 'Weekdays' }, { v: 'weekly', l: 'Every week' }, { v: 'monthly', l: 'Every month' }],
+      hasGoals: data.goals.length > 0, goalOpts: [{ v: '', l: 'No goal' }].concat(data.goals.map(g => ({ v: g.id, l: this.clip(g.title || 'Untitled goal', 36) }))),
+      jn: this.journalVM(data),
+      rw: v === 'review' ? this.reviewVMw(data, today) : { stats: [], moods: [], dl: [], gl: [], open: [], text: '' },
+      vWeekCal: v === 'week' && !narrow, vMonthCal: v === 'month' && !narrow, vMonthMob: v === 'month' && narrow, vDayJournal: v === 'day',
+      journal: this.journalMap(data)[this.state.day] || '',
+      onJournal: e => { const val = e.target.value, k = this.state.day; if (locked) { if (this.jkey) this.jWrite(k, val); return; } this.mut(d => { d.journal = d.journal || {}; d.journal[k] = val; }); },
+      list: this.listVM(data, isList ? v : 'day', today),
+      rv: v === 'week' || v === 'month' ? this.reviewVM(data, v) : { show: false, items: [], empty: false },
+      wk: v === 'week' && !narrow ? this.weekCal(data, today) : { head: [], any: [], hoursCol: [], cols: [], hourH: this.HOUR + 'px', moods: [], hasMoods: false },
+      mc: v === 'month' ? this.monthCal(data, today) : { dows: [], cells: [], moods: [], hasMoods: false },
+      clearOver: () => { if (this.state.over) this.setState({ over: null }); },
+      goals: this.goalsVM(data, today), tl: this.tlVM(data, today)
+    };
+  }
+}
+</script>
+</body>
+</html>

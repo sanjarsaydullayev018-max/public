@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Planner</title>
+  <meta name="description" content="To-dos, goals, journal and weekly reviews, synced with Google Calendar.">
+  <meta name="theme-color" content="#f3f2f2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Planner">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="app/classical.css">
+  <link rel="stylesheet" href="app/app.css">
+</head>
+<body>
+  <div id="root"><div class="pa-boot">Planner</div></div>
+  <noscript><p style="text-align:center">The planner needs JavaScript.</p></noscript>
+  <script>window.PLANNER_APP_VERSION = '1.0.0';</script>
+  <!-- order matters: google.js keeps the browser's own fetch before bridge.js answers the planner's file calls -->
+  <script src="app/google.js"></script>
+  <script src="app/calsync.js"></script>
+  <script src="app/merge.js"></script>
+  <script src="app/bridge.js"></script>
+  <script src="app/ui.js"></script>
+  <script src="vendor/react.production.min.js"></script>
+  <script src="vendor/react-dom.production.min.js"></script>
+  <script src="app/dc-lite.js"></script>
+  <script src="app/main.js"></script>
+</body>
+</html>
